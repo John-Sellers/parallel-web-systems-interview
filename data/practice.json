@@ -1,0 +1,114 @@
+[
+  {
+    "id": "concert-dates-cardiff",
+    "industry": "Live events",
+    "customer": "A ticket marketplace auditing historical concert listings",
+    "category": "Date and venue verification",
+    "verified_on": "2026-12-27",
+    "question": "Which two Cardiff dates and venue belong to Oasis's 2025 reunion shows?",
+    "objective": "Verify the dates and venue of both Oasis concerts in Cardiff during the 2025 reunion tour for a ticket marketplace's historical listings. Prefer venue or official event-organizer sources; distinguish performance dates from ticket-sale dates.",
+    "search_queries": [
+      "Oasis Cardiff 2025 concert dates",
+      "Oasis Principality Stadium 2025 shows"
+    ],
+    "expected_answer": "Oasis played Principality Stadium in Cardiff on 2025-07-04 and 2025-07-05. These are historical performance dates, not upcoming shows or ticket-sale dates.",
+    "reference_urls": [
+      "https://www.principalitystadium.wales/2026/04/16/principality-stadium-shortlisted-for-two-awards-at-thestadiumbusiness-awards-2026/",
+      "https://www.forcardiff.com/events/oasis-at-the-principality-stadium/"
+    ],
+    "rubric": "Evidence must support both July 2025 performance dates and the Cardiff venue. One date is partial. An on-sale date, another city, a tribute act, or describing the shows as upcoming fails."
+  },
+  {
+    "id": "festival-that-did-not-happen",
+    "industry": "Festival travel",
+    "customer": "A travel agency checking whether festival-holiday listings are real",
+    "category": "False premise and event status",
+    "verified_on": "2026-12-27",
+    "question": "Did Glastonbury happen in 2026, and when is the next festival scheduled?",
+    "objective": "Check whether the main Glastonbury Festival at Worthy Farm took place in 2026 and identify the next officially scheduled edition for a travel agency auditing its festival listings. Prefer the festival organizer; distinguish the main festival from other Glastonbury events.",
+    "search_queries": [
+      "Glastonbury Festival 2026 event status",
+      "Glastonbury Festival next edition dates"
+    ],
+    "expected_answer": "There was no main Glastonbury Festival in 2026 because it was a fallow year. The next edition is scheduled for 2027-06-23 through 2027-06-27 at Worthy Farm.",
+    "reference_urls": [
+      "https://www.glastonburyfestivals.co.uk/info/"
+    ],
+    "rubric": "Evidence must explicitly establish the 2026 fallow year and support the next edition's complete date range. An empty search does not prove no festival occurred. Do not substitute the Abbey Extravaganza, Pilton Party, or a different year's dates."
+  },
+  {
+    "id": "museum-free-is-not-walk-in",
+    "industry": "Hospitality and visitor services",
+    "customer": "A hotel concierge helping a family plan a museum visit",
+    "category": "Admission policy and location disambiguation",
+    "verified_on": "2026-12-27",
+    "question": "Can a family walk into DC's National Air and Space Museum just because admission is free?",
+    "objective": "Find current admission and reservation requirements for the Smithsonian National Air and Space Museum on the National Mall in Washington, DC, so a hotel concierge can advise a family. Use Smithsonian sources and distinguish this building from the Udvar-Hazy Center in Virginia.",
+    "search_queries": [
+      "Smithsonian Air Space DC entry passes",
+      "National Air Space Museum DC admission"
+    ],
+    "expected_answer": "General admission is free, but free timed-entry passes are required for the National Air and Space Museum in Washington, DC. Free admission does not mean unrestricted walk-in entry. This question concerns the DC museum, not the Udvar-Hazy Center in Virginia.",
+    "reference_urls": [
+      "https://www.si.edu/visit/museums",
+      "https://airandspace.si.edu/visit/museum-dc",
+      "https://www.si.edu/theaters/faq"
+    ],
+    "rubric": "Evidence must support both free admission and required timed-entry passes for the DC location. Quoting the Virginia location's policy, promising entry without a pass, or merely saying the museum is free is insufficient."
+  },
+  {
+    "id": "rental-camera-underwater-limit",
+    "industry": "Outdoor equipment rental",
+    "customer": "A camera-rental desk preparing equipment for a customer's dive trip",
+    "category": "Product limit and unsupported assumption",
+    "verified_on": "2026-12-27",
+    "question": "Can a rental desk offer a GoPro HERO13 Black for 15-meter filming without a protective housing?",
+    "objective": "Find the manufacturer's underwater depth rating for a GoPro HERO13 Black without an additional protective housing, to assess a customer's planned 15-meter filming use. Prefer GoPro's model-specific specifications or manual, and distinguish the bare camera rating from accessory housing ratings.",
+    "search_queries": [
+      "GoPro HERO13 Black waterproof depth",
+      "GoPro HERO13 Black without housing"
+    ],
+    "expected_answer": "No. The HERO13 Black is rated to 10 meters (33 feet) without an extra housing, with its door properly secured. Fifteen meters exceeds that bare-camera rating; the rental desk should not promise that use without suitable additional protection.",
+    "reference_urls": [
+      "https://gopro.com/en/us/shop/cameras/learn/hero13black/CHDHX-131-master.html"
+    ],
+    "rubric": "Evidence must establish the HERO13 Black's 10-meter bare-camera limit and support rejecting the proposed 15-meter use without housing. A different model, a housing's deeper rating, or the word waterproof without a numeric limit is insufficient."
+  },
+  {
+    "id": "retail-bottle-care-nuance",
+    "industry": "Retail customer support",
+    "customer": "An online store answering a shopper's product-care question",
+    "category": "Material-specific care and qualified advice",
+    "verified_on": "2026-12-27",
+    "question": "Should a store tell customers to put the entire stainless-steel Owala FreeSip in the dishwasher?",
+    "objective": "Find Owala's cleaning guidance for a stainless-steel FreeSip bottle, distinguishing the cup, lid, and straw, so an online store can give accurate care advice. Prefer the manufacturer's FAQ and distinguish stainless steel from Tritan plastic and other bottle models.",
+    "search_queries": [
+      "Owala FreeSip stainless steel dishwasher",
+      "Owala FreeSip lid cup cleaning"
+    ],
+    "expected_answer": "Recommend hand-washing the stainless-steel cup to preserve its finish. The lid is top-rack dishwasher safe, and the straw can go in the silverware bin. Owala's FAQ describes the steel cup as technically dishwasher safe but strongly recommends hand washing; do not turn that recommendation into an absolute prohibition or a blanket dishwasher recommendation.",
+    "reference_urls": [
+      "https://owalalife.com/pages/faq",
+      "https://owalalife.com/products/freesip"
+    ],
+    "rubric": "Evidence must distinguish the steel cup's recommended care from the lid and straw, without applying the plastic bottle's all-parts guidance. Preserve the difference between technically dishwasher safe and recommended hand washing. An unqualified yes or an invented absolute ban fails."
+  },
+  {
+    "id": "eclipse-trip-right-year",
+    "industry": "Special-interest tourism",
+    "customer": "A tour operator designing a stargazing holiday",
+    "category": "Future date, geography, and event type",
+    "verified_on": "2026-12-27",
+    "question": "Which 2027 date should a tour operator use for a total solar eclipse trip to southern Spain?",
+    "objective": "Find NASA's published date and visibility region for the 2027 total solar eclipse visible in southern Spain, for a tour operator's itinerary. Distinguish total from annular or lunar eclipses, and do not reuse the date of Spain's 2026 eclipse.",
+    "search_queries": [
+      "NASA 2027 total eclipse Spain",
+      "NASA future solar eclipses 2027"
+    ],
+    "expected_answer": "The total solar eclipse is on 2027-08-02, and its path of totality includes southern Spain. Do not substitute the 2026 Spanish eclipse date or the February 2027 annular eclipse, and do not imply totality is visible everywhere in Spain.",
+    "reference_urls": [
+      "https://science.nasa.gov/eclipses/future-eclipses/"
+    ],
+    "rubric": "Evidence must support August 2, 2027, a total solar eclipse, and visibility in southern Spain. The wrong year, a different eclipse type, or a country-wide guarantee is insufficient. An exact local viewing site or weather guarantee is outside this case."
+  }
+]

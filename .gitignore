@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local eval outputs (requests, customer data, and retrieved content)
+runs/
+.env.*

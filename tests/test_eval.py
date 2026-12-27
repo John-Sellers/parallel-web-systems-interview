@@ -1,0 +1,290 @@
+import contextlib  # Capture console output during offline runs.
+import copy  # Make independent result fixtures.
+import io  # In-memory terminal output.
+import json  # Fake API response bodies and saved artifacts.
+import os  # Verify relative-path output.
+import tempfile  # Isolate integration-test files.
+import unittest  # Standard-library test runner.
+from unittest.mock import Mock, patch  # Replace network and credentials.
+
+import requests  # Real session/response interfaces for mocks.
+
+from api.llm import ANSWER_MODEL, JUDGE_MODEL, generate_answer  # Actual model request builder.
+from api.search import build_request, search  # Actual Search integration.
+from src.eval import main, run_case  # Whole pipeline and CLI.
+from utils.evaluation import assess_answer, model_cost, render_report, total_cost  # Scoring.
+
+
+def sample_case() -> dict:  # A factual question with deliberately different reference URLs.
+    return {  # Keep gold labels easy to detect in prompts.
+        "id": "concert", "question": "When is the concert?",  # Customer input.
+        "objective": "Find the concert date.", "search_queries": ["artist concert date"],  # Search.
+        "expected_answer": "GOLD ANSWER: July 4.", "rubric": "GOLD RUBRIC: exact date.",  # Gold.
+        "reference_urls": ["https://venue.example/announcement"],  # Not the retrieved source.
+    }  # End case.
+
+
+def evidence() -> list[dict]:  # An alternative source that genuinely supports the answer.
+    return [{  # A real retrieval result need not be on the reference URL list.
+        "url": "https://artist.example/tour", "title": "Tour",  # Actual source.
+        "excerpts": ["Concert: July 4."],  # Evidence preserved in model prompts.
+    }]  # End sources.
+
+
+def candidate() -> dict:  # A valid, cited customer answer.
+    return {"answer": "July 4.", "citations": [evidence()[0]["url"]], "abstained": False}  # Answer.
+
+
+def grade(verdict: str = "correct", supported: bool = True) -> dict:  # Fake grading output.
+    return {  # The real judge uses the same small schema.
+        "verdict": verdict, "evidence_supported": supported,  # Correctness and support.
+        "explanation": "Evidence checked.",  # Short grading assessment.
+    }  # End assessment.
+
+
+def model_body(result: dict, model: str = ANSWER_MODEL) -> dict:  # Fake OpenAI response.
+    return {  # Preserve model identity and reported usage.
+        "id": "generation-test", "model": model,  # Served model.
+        "choices": [{  # One requested completion.
+            "finish_reason": "stop",  # Completed structured generation.
+            "message": {"role": "assistant", "content": json.dumps(result)},  # Final JSON.
+        }],  # End completions.
+        "usage": {"prompt_tokens": 100, "completion_tokens": 20},  # Actual token usage.
+    }  # End response envelope.
+
+
+def http_response(body: dict, status: int = 200) -> Mock:  # A network-free HTTP response.
+    response = Mock(spec=requests.Response)  # Match the actual response interface.
+    response.status_code = status  # HTTP status under test.
+    response.text = json.dumps(body)  # Model helper parses raw JSON text.
+    response.json.return_value = body  # Search helper decodes via response.json().
+    return response  # Reusable fake response.
+
+
+def pipeline_responses() -> list[Mock]:  # Responses for one complete successful attempt.
+    return [  # Search, then answer, then judge.
+        http_response({"results": evidence()}),  # Parallel evidence.
+        http_response(model_body(candidate())),  # Grounded answer.
+        http_response(model_body(grade(), JUDGE_MODEL)),  # Separate assessment.
+    ]  # End sequence.
+
+
+class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure policies.
+    def setUp(self) -> None:  # Each test starts with fresh offline objects.
+        self.client = Mock(spec=requests.Session)  # No network calls.
+        self.keys = {  # Fake secrets only; no real credentials in tests.
+            "parallel": "fake-parallel-key", "openai": "fake-openai-key",  # Both providers.
+        }  # End credentials.
+
+    def completed_row(self) -> dict:  # Run the real pipeline against fake HTTP responses.
+        self.client.post.side_effect = pipeline_responses()  # Supply three recorded outcomes.
+        return run_case(self.client, self.keys, sample_case(), "fast", 1)  # Full integration.
+
+    def test_gold_is_only_sent_to_judge(self) -> None:  # Guard the evaluation's central boundary.
+        row = self.completed_row()  # Exercise actual request creation, not a mirrored fixture.
+        requests_sent = [call.kwargs["json"] for call in self.client.post.call_args_list]  # Bodies.
+        for request in requests_sent[:2]:  # Neither retrieval nor answering may see gold labels.
+            self.assertNotIn("GOLD", json.dumps(request))  # Reject answer/rubric leakage.
+        self.assertIn("GOLD ANSWER", json.dumps(requests_sent[2]))  # Grader gets the gold answer.
+        self.assertIn("Concert: July 4.", requests_sent[1]["messages"][1]["content"])  # Evidence.
+        self.assertTrue(row["resolved"])  # The artist source is valid despite a different gold URL.
+        self.assertEqual(row["outcome"], "Correct")  # A customer-facing correctness verdict.
+
+    def test_search_payload_uses_nested_result_limit(self) -> None:  # API schema.
+        payload = build_request(sample_case(), "fast", 10, 100_000)  # Actual request builder.
+        self.assertEqual(payload["advanced_settings"]["max_results"], 10)  # Correct nesting.
+        self.assertNotIn("max_results", payload)  # Unsupported top-level field stays absent.
+
+    def test_unsupported_partial_and_abstained_are_distinct(self) -> None:  # Honest outcome labels.
+        answer = candidate()  # Start with a fully supported candidate.
+        answer["citations"] = ["https://invented.example"]  # Not among retrieved URLs.
+        result = assess_answer(answer, grade(), evidence())  # Even a positive judge cannot pass it.
+        self.assertEqual(result["outcome"], "Unsupported")  # Flag invented citations.
+        self.assertFalse(result["resolved"])  # Unsupported correctness is not resolved.
+        partial = assess_answer(candidate(), grade("partial"), evidence())  # Incomplete answer.
+        self.assertEqual(partial["outcome"], "Partial")  # Keep partial distinct from incorrect.
+        self.assertFalse(partial["resolved"])  # All required facts must be present.
+        answer["abstained"] = True  # Explicit uncertainty must never become a successful guess.
+        abstained = assess_answer(answer, grade(), evidence())  # Guard inconsistent judge output.
+        self.assertEqual(abstained["outcome"], "Abstained")  # Preserve the honest abstention.
+        self.assertFalse(abstained["resolved"])  # Do not claim the task was answered.
+
+    def test_empty_evidence_can_abstain_without_pipeline_error(self) -> None:  # Valid uncertainty.
+        answer = {  # A legitimate abstention.
+            "answer": "I cannot verify the date.", "citations": [], "abstained": True,  # Fields.
+        }  # End answer.
+        self.client.post.side_effect = [  # Still evaluate the final answer, even after no results.
+            http_response({"results": []}),  # Successful empty Search response.
+            http_response(model_body(answer)),  # Model abstains.
+            http_response(model_body(grade("abstained", False))),  # Grade that abstention.
+        ]  # End response sequence.
+        row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Actual pipeline.
+        self.assertIsNone(row["error"])  # Empty evidence is a valid task outcome.
+        self.assertEqual(row["outcome"], "Abstained")  # Visible, unresolved result.
+
+    def test_search_timeout_skips_model_calls(self) -> None:  # Never hide provider failures.
+        self.client.post.side_effect = requests.Timeout("Search timeout")  # Fake transport failure.
+        row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Record the failure.
+        self.client.post.assert_called_once()  # No retry and no model calls.
+        self.assertEqual(row["error_stage"], "search")  # Attribute the failure correctly.
+        self.assertIsNone(row["answer"])  # No unsupported fallback answer.
+        self.assertIsNone(row["costs"]["task"])  # Unknown billing is not free.
+
+    def test_answer_failure_skips_judging(self) -> None:  # Save the successful evidence anyway.
+        self.client.post.side_effect = pipeline_responses()[:1] + [  # Search then answer failure.
+            http_response({"error": "Unavailable"}, 503),  # Provider error.
+        ]  # End sequence.
+        row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Full stage policy.
+        self.assertEqual(row["error_stage"], "answer")  # Do not blame the Search provider.
+        self.assertEqual(row["search"]["response"]["results"], evidence())  # Keep the evidence.
+        self.assertIsNone(row["judge"])  # Do not grade an answer that never completed.
+        self.assertIsNone(row["costs"]["answer"])  # Error billing is unknown without usage.
+
+    def test_judge_failure_preserves_answer_and_denominator(self) -> None:  # Ungraded isn't wrong.
+        self.client.post.side_effect = pipeline_responses()[:2] + [  # Valid answer, failed judge.
+            http_response({"error": "Rate limited"}, 429),  # Failed evaluation request.
+        ]  # End sequence.
+        failed = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Preserve all stages.
+        self.assertEqual(failed["error_stage"], "judge")  # Evaluation-stage failure.
+        self.assertEqual(failed["outcome"], "Ungraded")  # Distinguish from an incorrect answer.
+        self.assertEqual(failed["answer"]["result"], candidate())  # Keep the completed answer.
+        success = self.completed_row()  # A second attempt resolves normally.
+        report = render_report([failed, success])  # Both attempts remain in primary metrics.
+        self.assertIn("1/2 (50%)", report)  # Never grade only the successful subset.
+        self.assertIn("judge 1", report)  # Keep error attribution visible.
+
+    def test_task_timing_excludes_judging(self) -> None:  # Compare application latency fairly.
+        self.client.post.side_effect = pipeline_responses()  # Known stage order.
+        with patch("src.eval.perf_counter", side_effect=[10, 12]):  # Two seconds for Search.
+            with patch("api.llm.perf_counter", side_effect=[20, 23, 30, 35]):  # Stage clocks.
+                row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Timed pipeline.
+        self.assertEqual(row["task_seconds"], 5)  # Search plus answer only.
+        self.assertEqual(row["judge"]["latency_seconds"], 5)  # Retain separate judge duration.
+        self.assertEqual(  # Application cost includes Search and answering, not judging.
+            row["costs"]["task"], row["costs"]["search"] + row["costs"]["answer"],  # Stage totals.
+        )  # End cost assertion.
+
+    def test_incomplete_and_bad_output_keep_raw_usage(self) -> None:  # Hosted model failures.
+        incomplete = model_body(candidate())  # Preserve token counts after output interruption.
+        incomplete["choices"][0]["finish_reason"] = "length"  # Output cap reached.
+        malformed = model_body({"answer": "Missing other fields"})  # Wrong schema.
+        empty = model_body(candidate())  # An unfinished response is not successful.
+        empty["choices"] = []  # No usable completion was returned.
+        for body in (incomplete, malformed, empty):  # Each failure must remain inspectable.
+            with self.subTest(body=body):  # Identify which case failed.
+                self.client.post.side_effect = None  # Use one deterministic response.
+                self.client.post.return_value = http_response(body)  # No actual model needed.
+                trace = generate_answer(  # Exercise the real hosted-response parser.
+                    self.client, self.keys["openai"], "Question", [],  # Test inputs.
+                )  # End model call.
+                self.assertIsNotNone(trace["error"])  # Bad output does not pass.
+                self.assertIsNone(trace["result"])  # No usable structured answer.
+                self.assertEqual(trace["response"]["usage"]["prompt_tokens"], 100)  # Keep usage.
+                self.assertGreater(model_cost(trace), 0)  # Invalid output still consumes tokens.
+
+    def test_model_cost_uses_actual_tokens_and_cached_discount(self) -> None:  # Billing estimates.
+        response = model_body(candidate())  # 100 input tokens and 20 output tokens.
+        trace = {"response": response}  # No estimated token counts from prompt text.
+        self.assertAlmostEqual(model_cost(trace), 0.000165)  # Mini's standard published rates.
+        response["usage"]["prompt_tokens_details"] = {"cached_tokens": 40}  # Discounted input.
+        self.assertAlmostEqual(model_cost(trace), 0.000138)  # Cache discount applies only once.
+        response["model"] = JUDGE_MODEL  # A different model has different rates.
+        self.assertAlmostEqual(model_cost(trace), 0.00046)  # Grader's input/cache/output prices.
+        response["usage"]["prompt_tokens_details"]["cached_tokens"] = 101  # Impossible count.
+        self.assertIsNone(model_cost(trace))  # Invalid usage stays unknown.
+        self.assertIsNone(model_cost({"response": {}}))  # Missing usage is not zero.
+        self.assertIsNone(total_cost([0.001, None]))  # Unknown spend stays unknown.
+        report = render_report([self.completed_row()])  # Human cost disclosure.
+        self.assertIn("missing usage stays unknown", report)  # Explicit billing scope.
+        self.assertIn("separate grading model", report)  # Grader still needs human review.
+
+    def test_long_grading_prompt_uses_published_tier(self) -> None:  # Long-context pricing.
+        response = model_body(grade(), JUDGE_MODEL)  # A larger context than the practice set.
+        response["usage"] = {"prompt_tokens": 272_001, "completion_tokens": 100}  # Above boundary.
+        self.assertAlmostEqual(  # Double input pricing and 1.5x output pricing.
+            model_cost({"response": response}), (272_001 * 5 + 100 * 22.5) / 1_000_000,  # USD.
+        )  # End tier assertion.
+
+    def test_model_authentication_is_separate_from_saved_request(self) -> None:  # Secret boundary.
+        self.client.post.return_value = http_response(model_body(candidate()))  # Valid output.
+        trace = generate_answer(self.client, self.keys["openai"], "Question", [])  # Call.
+        request = self.client.post.call_args.kwargs  # Actual transport arguments.
+        self.assertEqual(  # Authenticate with OpenAI through the HTTP header.
+            request["headers"]["Authorization"], "Bearer fake-openai-key",  # Auth header only.
+        )  # End header assertion.
+        self.assertNotIn("fake-openai-key", json.dumps(trace))  # Never save the auth header.
+        self.assertEqual(request["json"]["model"], ANSWER_MODEL)  # A fixed model version.
+        self.assertEqual(request["json"]["reasoning_effort"], "none")  # No reasoning budget.
+        self.assertEqual(request["json"]["response_format"]["type"], "json_schema")  # Strict JSON.
+        self.assertNotIn("provider", request["json"])  # No OpenRouter routing options.
+
+    def test_api_error_redacts_secret_and_preserves_timeout(self) -> None:  # Credential safety.
+        response = http_response({"error": "invalid fake-parallel-key"}, 401)  # Echoed fake key.
+        self.client.post.return_value = response  # Simulated Search failure.
+        with self.assertRaises(RuntimeError) as error:  # Capture the actual helper's error.
+            search(self.client, self.keys["parallel"], {})  # Exercise HTTP error handling.
+        self.assertNotIn(self.keys["parallel"], str(error.exception))  # Redact the key.
+        self.client.post.assert_called_once()  # No hidden retries.
+        self.assertEqual(self.client.post.call_args.kwargs["timeout"], 30)  # Search timeout.
+        self.assertFalse(self.client.post.call_args.kwargs["allow_redirects"])  # No redirects.
+
+    def test_repeats_summarize_without_repeating_question_rows(self) -> None:  # Compact report.
+        first = self.completed_row()  # Successful first repetition.
+        second = copy.deepcopy(first)  # Independent second repetition of the same question.
+        second.update(repeat=2, resolved=False, outcome="Partial")  # A worse second run.
+        second["evaluation"]["explanation"] = "One fact missing."  # Specific issue to inspect.
+        report = render_report([first, second])  # Summarize both attempts.
+        self.assertIn("0%–100%", report)  # Each repetition contains only one case in this fixture.
+        self.assertIn("| When is the concert? | fast | 1/2 | Mixed |", report)  # One case row.
+        self.assertEqual(report.count("### When is the concert?"), 1)  # One unresolved example.
+
+    def test_dry_run_does_not_load_credentials_or_open_connections(self) -> None:  # Free preview.
+        arguments = [  # Three repetitions across two Search modes.
+            "eval", "--limit", "1", "--modes", "fast", "basic",  # Case and modes.
+            "--repeats", "3", "--dry-run",  # Preview only.
+        ]  # End arguments.
+        with patch("sys.argv", arguments), patch("src.eval.api_key") as key:  # No key loading.
+            with (  # Neither network connections nor output directories may be created.
+                patch("src.eval.requests.Session") as session,  # HTTP session constructor.
+                patch("src.eval.os.makedirs") as mkdir,  # Output directory creation.
+            ):  # End patched boundaries.
+                with contextlib.redirect_stdout(io.StringIO()) as output:  # Capture planned budget.
+                    self.assertEqual(main(), 0)  # Successful preview.
+        key.assert_not_called()  # No secrets required.
+        session.assert_not_called()  # No API calls.
+        mkdir.assert_not_called()  # No output directories.
+        self.assertIn("6 Search + up to 12 OpenAI calls", output.getvalue())  # Call budget.
+
+    def test_cli_writes_complete_repeated_run_with_relative_paths(self) -> None:  # Saved artifacts.
+        root = os.getcwd()  # Restore the caller's working directory afterward.
+        self.client.post.side_effect = pipeline_responses() * 4  # Four attempts.
+        with tempfile.TemporaryDirectory() as folder:  # Do not modify project datasets or runs.
+            try:  # Always restore the working directory, including after assertion failures.
+                os.chdir(folder)  # Exercise the relative-path workflow.
+                os.makedirs("data")  # Minimal temporary project structure.
+                with open("data/practice.json", "w", encoding="utf-8") as file:  # Fixture dataset.
+                    json.dump([sample_case()], file)  # One verified case.
+                arguments = ["eval", "--modes", "fast", "basic", "--repeats", "2"]  # Four attempts.
+                with (  # Isolate terminal arguments and credentials.
+                    patch("sys.argv", arguments),  # Repeated comparison command.
+                    patch("src.eval.api_key", side_effect=self.keys.values()),  # Fake credential.
+                ):  # End CLI configuration.
+                    with patch("src.eval.requests.Session") as session:  # Replace all networking.
+                        session.return_value.__enter__.return_value = self.client  # Offline client.
+                        with contextlib.redirect_stdout(io.StringIO()):  # Keep test output short.
+                            self.assertEqual(main(), 0)  # Every fake call succeeded.
+                run = "runs/" + os.listdir("runs")[0]  # Auto-created output directory.
+                with open(run + "/results.json", encoding="utf-8") as file:  # Saved output.
+                    text = file.read()  # Check credentials as well as structure.
+                rows = json.loads(text)  # The saved file remains a JSON array of attempts.
+                self.assertEqual(len(rows), 4)  # All repetitions and modes are preserved.
+                self.assertEqual({row["repeat"] for row in rows}, {1, 2})  # Repeat identities.
+                self.assertTrue(all(row["resolved"] for row in rows))  # Alternative source works.
+                self.assertNotIn(self.keys["parallel"], text)  # No API keys in raw artifacts.
+                self.assertTrue(os.path.isfile(run + "/report.md"))  # Human report saved too.
+            finally:  # Leave the surrounding test runner unchanged.
+                os.chdir(root)  # Restore the original project root.
+
+
+if __name__ == "__main__":  # Support running this test module directly.
+    unittest.main()  # Execute all offline checks.

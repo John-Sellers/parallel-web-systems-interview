@@ -1,0 +1,2 @@
+requests==2.32.4  # HTTP client used to call the Parallel Search API.
+python-dotenv==1.0.1  # Load the API key from the configured environment file.

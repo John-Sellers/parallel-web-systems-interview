@@ -5,6 +5,8 @@ import os  # Environment variables.
 import requests  # HTTP requests.
 from dotenv import load_dotenv  # Load the chosen local credential file.
 
+from api.http import post_json  # Shared pacing and limited retries for temporary failures.
+
 ENDPOINT = "https://api.parallel.ai/v1/search"  # Parallel Search endpoint.
 
 
@@ -31,20 +33,17 @@ def build_request(  # Whitelist inputs; do not send grading labels to Search.
     }  # End payload.
 
 
-def search(  # Execute one Search request with no retry loop.
+def search(  # Execute Search with bounded retries for temporary API failures.
     client: requests.Session, key: str, payload: dict,  # Session, credential, and inputs.
+    trace: dict | None = None,  # The runner saves each HTTP attempt in this record.
 ) -> dict:  # Return the complete decoded response.
-    response = client.post(  # Use the reusable session.
-        ENDPOINT,  # Search API address.
-        headers={"x-api-key": key},  # Request-local authentication.
-        json=payload,  # JSON request body.
-        timeout=30,  # Connect/read timeout, in seconds.
-        allow_redirects=False,  # Return redirects instead of following them.
-    )  # End the single request.
-    if not 200 <= response.status_code < 300:  # Require HTTP success.
-        detail = response.text.replace(key, "[REDACTED]")[:800]  # Safe, bounded diagnostic.
-        raise RuntimeError(f"HTTP {response.status_code}: {detail}")  # Record stage failure.
-    data = response.json()  # Invalid JSON raises ValueError.
+    trace = trace if trace is not None else {}  # Keep the small standalone helper usable.
+    try:  # Remove echoed credentials from errors before returning to the caller.
+        data = post_json(  # Every worker shares Search's pace and rate-limit waits.
+            client, ENDPOINT, {"x-api-key": key}, payload, 30, "parallel", trace,  # HTTP inputs.
+        )  # Preserve every retry in the supplied trace.
+    except RuntimeError as exc:  # Provider text can sometimes echo request values.
+        raise RuntimeError(str(exc).replace(key, "[REDACTED]")) from None  # Safe diagnostic.
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):  # Shape check.
         raise ValueError("Expected a response object with a results list.")  # Reject bad data.
     return data  # Preserve results, usage, and warnings.

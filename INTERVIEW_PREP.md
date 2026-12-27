@@ -8,12 +8,12 @@ Practice explaining how a customer would use the output. A support assistant nee
 
 Example: “The customer's hotel concierge needs accurate museum-entry advice. I tested whether one Search call returns enough evidence to distinguish free admission from required reservations, at the correct location. I compared two modes while keeping questions, queries, result count, and excerpt budget fixed. I reviewed the excerpts against a rubric and will show both a useful result and a limitation.”
 
-The current pipeline generates a cited answer and grades it against the verified answer, rubric, and retrieved evidence. Explain that GPT-5.4 mini answers and GPT-5.4 grades with separate prompts. Inspect its grades yourself; a model agreeing with an answer is not independent verification. Keep model settings fixed while comparing Search modes.
+The current pipeline generates a cited answer and grades it against the verified answer, rubric, and retrieved evidence. Explain that GPT-5.6 Luna answers for fast/turbo, GPT-6 Astra answers for basic/advanced, and the separate GPT-5.4 checker stays fixed for every pair. Inspect its grades yourself; a model agreeing with an answer is not independent verification. Keep each pair fixed across repeats. Since a pair can change both Search and the answer model, do not credit Search alone for a score change. Fast versus turbo, or basic versus advanced, keeps the answer model fixed.
 
 ## Before interview day
 
 1. Run the one-case API check from the README on the machine and network you will use. Confirm account credits in the platform. A successful historical call is useful evidence, but run a fresh check before the exercise.
-2. Read each of the four implementation files. Explain each function without AI assistance, then change one query and rerun a single case.
+2. Read each implementation file. Explain each function without AI assistance, then change one query and rerun a single case.
 3. Review flagged cases and spot-check successes in the saved report. Confirm both answer correctness and citation support. A useful source does not have to match the dataset's reference URL.
 4. Rehearse one mock brief below under a real 30-minute timer. Close the AI chat afterward and explain the resulting code aloud.
 5. Keep a saved report ready for the demo if network access fails. Clearly identify saved results and live calls.
@@ -80,7 +80,7 @@ For time-sensitive facts, record the date and reference source. The publication 
 | Latency | Observed elapsed request or end-to-end time, labeled explicitly | Claiming a meaningful p95 from five examples |
 | Cost | Paid calls and verified unit prices, plus any LLM usage | Reporting Search cost as the cost of a full agent |
 
-The report counts an attempt as resolved only when its answer is fully correct and supported by retrieved evidence. Partial, incorrect, unsupported, and abstained answers remain distinct but unresolved. Errors remain in the denominator; a failed judge produces an ungraded result. Report counts and percentages, inspect errors by stage, and audit the automated grades. Repetitions show run variance, not broader customer coverage.
+A try passes only when all needed facts are right and the search results back them up. Missing details, wrong answers, missing proof, and not enough information do not pass. Errors count too. If the checking AI fails, the report says “Could not check.” Review some AI checks yourself. Repeating a question shows whether its results vary; it does not test more kinds of questions.
 
 When a result disappoints, distinguish the failure: bad query, wrong entity/version, missing page, missing excerpt detail, stale fact, synthesis mistake, grading mistake, or API/network error. The distinction determines the next change.
 
@@ -114,10 +114,14 @@ Practice each change in 5–8 minutes, explaining its purpose before coding.
 | “Measure source quality.” | Add manual relevance/authority labels for each returned page. | State the label definition and denominator; do not equate a trusted domain with a supported claim. |
 | “A correct page lacks the needed details.” | Increase `MAX_CHARS` in `src/eval.py` as a separate experiment, or add a bounded Extract step. | Keep retrieval failure separate from excerpt insufficiency. Verify Extract's current schema first. |
 | “Improve answer quality.” | Inspect an incorrect answer against its cited excerpts; test one prompt change separately. | Distinguish missing evidence from synthesis mistakes; keep the gold answer out of answering prompts. |
-| “We hit rate limits.” | Add bounded retries for 429/transient errors, honoring Retry-After and logging attempts. | Failed attempts affect both latency and potential cost; authentication/validation errors require a fix. |
-| “Process 100 cases.” | Add small bounded concurrency after correctness is stable. | Separate throughput from per-request latency; obey rate limits and retain failures. |
+| “We hit rate limits.” | Inspect the existing shared limiter, saved HTTP attempts, and Retry-After waits. | Each step has at most two retries; API failures stay visible if those retries fail. |
+| “Process 100 cases.” | Use the existing worker pool and check failures and total run time. | Explain that running tests together reduces waiting, while account rate limits still apply. |
 
-The current harness uses one Search call followed by OpenAI answer and judge calls. It has no concurrency, multi-hop agent, retry loop, or dashboard. Each selected configuration runs three times by default, with identical inputs and fresh Search, answer and judge calls. Compare the per-attempt outcomes and questions correct on all three attempts; use `answers.md` to inspect every answer. Provider latency and model quality affect the end-to-end result.
+The harness runs tries together using `asyncio.to_thread()` and Python's built-in worker pool. Each try has its own `requests.Session`, then does Search → answer → check in that order. There is no extra setting for the number running at once. Shared request/token pacing and cooldowns keep workers from repeatedly hitting the same rate limit. Results appear as they finish; files keep the planned order.
+
+Each selected question and mode runs three times by default, with the same inputs and fresh API calls. Compare each try's result and count questions that pass all three times. Use `answers.md` to read every full answer. The report's whole-run time shows the wait for all tests; answer time shows Search plus writing one answer, including pacing and retries. Added check times can overlap and are not whole-run time.
+
+Explain it aloud: “We ask the same question three times. Each try searches, writes an answer, and checks it. While one waits, others keep going. Each keeps its own work, so they do not copy answers from one another.”
 
 ## Mock briefs
 
@@ -139,7 +143,9 @@ The current harness uses one Search call followed by OpenAI answer and judge cal
 - Which part did AI help write, and how did you verify it?
 - If you had one more hour, what uncertainty would you resolve first?
 
-Be precise about this implementation: it catches request failures, saves them, and continues; it does not retry. It measures one-request retrieval, not an autonomous research agent. Changing queries and mode together would prevent attributing any improvement to either change.
+Be precise about this implementation: each API step can retry twice after temporary failures. It follows Retry-After or uses a growing delay, shares the cooldown with sibling workers, and records every HTTP attempt. Bad credentials and missing credits stop immediately. An answer failing the fact check is never retried to raise the score.
+
+A fixed test index follows every step in Python's built-in logging output; completion count is separate. The model and inputs stay fixed during retries. The harness still searches once per try, apart from retries; it does not follow up on missing evidence. A stronger model cannot use facts that Search never returned.
 
 ## Questions for the team
 

@@ -3,13 +3,15 @@
 import json  # Read case files.
 from statistics import median  # Summarize completed task latency.
 
-from api.llm import ANSWER_MODEL, JUDGE_MODEL  # Pinned models used in this comparison.
+from api.llm import ANSWER_MODEL, ANSWER_MODELS, FRONTIER_MODEL, JUDGE_MODEL  # Model/mode pairs.
 
 PRICING_DATE = "2026-12-27"  # Recheck published prices before a later interview.
 SEARCH_PRICES = {"turbo": 0.001, "fast": 0.001, "basic": 0.005, "advanced": 0.005}  # USD/call.
 MODEL_PRICES = {  # Standard USD per million tokens: input, cached input, output.
-    ANSWER_MODEL: (0.75, 0.075, 4.50),  # GPT-5.4 mini.
+    ANSWER_MODEL: (0.20, 0.02, 1.20),  # GPT-5.6 Luna.
+    FRONTIER_MODEL: (10.00, 1.00, 50.00),  # GPT-6 Astra.
     JUDGE_MODEL: (2.50, 0.25, 15.00),  # GPT-5.4; long prompts adjusted below.
+    "gpt-5.4-mini-2026-03-17": (0.75, 0.075, 4.50),  # Preserve older saved-run prices.
 }  # End verified model prices.
 
 
@@ -39,6 +41,13 @@ def load_cases(path: str) -> list[dict]:  # Read a relative dataset filename.
 
 
 def model_cost(trace: dict) -> float | None:  # Estimate standard billing from actual token usage.
+    if trace.get("attempts"):  # Retries can add charges even when the last call succeeds.
+        return total_cost([  # Missing usage for any attempt makes the total unknown.
+            model_cost({  # Use the same requested model for each HTTP attempt.
+                "response": item.get("response", {}), "request": trace["request"],  # Usage.
+            })  # End this attempt's cost.
+            for item in trace["attempts"]  # Count failed and successful calls exactly once.
+        ])  # End all-attempt cost estimate.
     body = trace.get("response", {})  # Error responses may omit usage.
     usage = body.get("usage", {}) if isinstance(body, dict) else {}  # Guard malformed bodies.
     if not isinstance(usage, dict):  # A malformed usage envelope is not a zero-cost call.
@@ -55,7 +64,7 @@ def model_cost(trace: dict) -> float | None:  # Estimate standard billing from a
     if model not in MODEL_PRICES:  # Prices are only established for the selected models.
         return None  # Do not guess an unknown model's price.
     input_rate, cached_rate, output_rate = MODEL_PRICES[model]  # USD per million tokens.
-    if model == JUDGE_MODEL and prompt > 272_000:  # GPT-5.4's published long-context tier.
+    if model in (ANSWER_MODEL, FRONTIER_MODEL, JUDGE_MODEL) and prompt > 272_000:  # Long inputs.
         input_rate *= 2  # Long-context input rate.
         cached_rate *= 2  # Long-context cached-input rate.
         output_rate *= 1.5  # Long-context output rate.
@@ -65,7 +74,7 @@ def model_cost(trace: dict) -> float | None:  # Estimate standard billing from a
 
 
 def search_cost(mode: str, trace: dict) -> float | None:  # Estimate a completed Search call.
-    if trace["error"] is not None:  # Error billing is not established by this harness.
+    if trace["error"] is not None or len(trace.get("attempts", [])) > 1:  # Retry billing unknown.
         return None  # Keep failed-call spend unknown.
     extra = max(0, len(trace["response"].get("results", [])) - 10)  # First ten are included.
     return SEARCH_PRICES[mode] + extra * 0.001  # Published per-result surcharge above ten.
@@ -107,11 +116,21 @@ def preview(text: str, limit: int = 240) -> str:  # Keep long history answers ou
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"  # Clip long text.
 
 
+def outcome_label(value: str) -> str:  # Use easy words without changing the saved score.
+    names = {  # Old data files keep working with these display names.
+        "Correct": "Passed", "Partial": "Missing details",  # Right answer or missing facts.
+        "Incorrect": "Wrong answer", "Unsupported": "Missing proof",  # Bad facts or weak proof.
+        "Abstained": "Not enough information", "Ungraded": "Could not check",  # No clear answer.
+        "Search error": "Search failed", "Answer error": "Answer failed",  # A failed step.
+    }  # End simple names.
+    return names.get(value, value)  # Leave an unknown name alone rather than hide it.
+
+
 def render_answers(rows: list[dict]) -> str:  # Group full answers without extra model calls.
     lines = [  # Keep the full answers separate from the compact performance summary.
-        "# Answers across attempts", "",  # Title and spacing.
-        "[Performance summary](report.md) · [Full traces](results.json)", "",  # Evidence links.
-        "Each attempt uses the same configured inputs and makes fresh API calls.", "",  # Scope.
+        "# Answers from each try", "",  # Title and spacing.
+        "[Results](report.md) · [Full saved data](results.json)", "",  # Links for more detail.
+        "Each try asks the same question with fresh Search, answer, and check calls.", "",  # Rule.
     ]  # End introduction.
     groups = {}  # One section for each question and Search mode.
     for row in rows:  # Keep the experiment's original case order.
@@ -125,9 +144,9 @@ def render_answers(rows: list[dict]) -> str:  # Group full answers without extra
             answer = trace["result"] if trace is not None else None  # Missing after answer errors.
             note = row["evaluation"]["explanation"] if row["evaluation"] else row["error"]  # Grade.
             lines.extend([  # Preserve each full answer, including failed or ungraded attempts.
-                f"### Attempt {row['repeat']} — {row['outcome']}", "",  # Identify this attempt.
+                f"### Try {row['repeat']} — {outcome_label(row['outcome'])}", "",  # This try.
                 answer["answer"] if answer else "No answer was produced.", "",  # Full answer.
-                f"**Assessment:** {note}", "",  # Grade or stage failure.
+                f"**Why:** {note}", "",  # Answer check or failed step.
             ])  # End attempt details; citation URLs remain in the full traces.
     return "\n".join(lines) + "\n"  # Human-readable comparison without changing any scores.
 
@@ -139,15 +158,31 @@ def render_report(  # Compact performance report with optional detailed-answer l
     case_count = len({row["case"]["id"] for row in rows})  # Count questions, not repetitions.
     repeats = len({row["repeat"] for row in rows})  # Actual completed experiment repetitions.
     lines = [  # Summary first; full traces remain in the linked JSON file.
-        "# Answer evaluation", "",  # Title and spacing.
-        f"Cases: {case_count} · Attempts: {len(rows)} · Repeats: {repeats}", "",  # Scope.
-        "**Resolved = fully correct and supported by retrieved evidence.**", "",  # Main metric.
-        f"[Open full responses]({raw_file}): questions, answers, grades, evidence.", "",  # Details.
-        "Long answers and assessments below are shortened previews.", "",  # Keep scope explicit.
-        "## Performance at a glance", "",  # Compact mode comparison.
-        "| Mode | Resolved | Errors | Median task (s) | Task cost | Cost/resolved |",  # Metrics.
-        "| --- | ---: | ---: | ---: | ---: | ---: |",  # Table alignment.
+        "# Test results", "",  # Title and spacing.
+        f"Questions: {case_count} · Total tries: {len(rows)} · Repeats: {repeats}", "",  # Counts.
+        "**Passed = all needed facts are right and the sources back them up.**", "",  # Main rule.
+        f"[Open full saved data]({raw_file}): answers, checks, and sources.", "",  # More detail.
+        "Long answers and notes are shortened here. Saved data has the full text.", "",  # Rule.
     ]  # End report opening.
+    run_seconds = rows[0].get("run_seconds")  # Old reports may not have a whole-run clock.
+    if run_seconds is not None:  # Show the real wait time when tests overlap.
+        lines.extend([f"**All tests took {run_seconds:.1f} seconds.**", ""])  # Whole-run time.
+    pair_models = {}  # Show actual model choices rather than the current global default.
+    for mode in modes:  # Each mode has one fixed answer model in this run.
+        row = next(row for row in rows if row["mode"] == mode)  # One record for this mode.
+        settings = row["settings"].get("models", {})  # Works with older saved records too.
+        pair_models[mode] = settings.get("answer", ANSWER_MODELS[mode])  # Requested model.
+        lines.extend([f"**{mode}:** `{pair_models[mode]}` answers.", ""])  # Clearly named pair.
+    if len(set(pair_models.values())) > 1:  # Changing model and mode measures a whole pair.
+        lines.extend([  # Avoid calling a model improvement a Search-only improvement.
+            "This compares Search-and-model pairs. Both can affect the score.", "",  # Scope.
+        ])  # End pair comparison note.
+    lines.extend([  # Put the result table after the short run details.
+        "## Quick results", "",  # Show the main numbers first.
+        "| Mode | Passed | Errors | Middle answer time (s) | "  # Scores and answer time.
+        "Answer cost | Total cost | Cost per pass |",  # All charges stay visible.
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",  # Align table columns.
+    ])  # End table opening.
     ranges = []  # Repeated-run score ranges, when available.
     consistent = []  # Cases that resolved on every attempt, rather than just once.
     for mode in modes:  # Aggregate every attempted case, including errors.
@@ -160,11 +195,15 @@ def render_report(  # Compact performance report with optional detailed-answer l
         ]  # End latency sample; failed attempts remain in the primary score denominator.
         latency = f"{median(times):.3f}" if times else "n/a"  # No zero-latency successes.
         cost = total_cost([row["costs"]["task"] for row in subset])  # All application spend.
+        all_cost = total_cost([  # Count Search, answers, and checks once each.
+            row["costs"][name]  # Task is a subtotal, so it is not added again.
+            for row in subset for name in ("search", "answer", "judge")  # Each stage once.
+        ])  # End full-pair cost.
         per_resolved = cost / resolved if cost is not None and resolved else None  # Efficiency.
         per_task = money(per_resolved) if resolved else "n/a"  # Division by zero is undefined.
         lines.append(  # Show success counts as well as a percentage.
             f"| {mode} | {resolved}/{len(subset)} ({resolved / len(subset):.0%}) | "  # Success.
-            f"{errors} | {latency} | {money(cost)} | {per_task} |"  # Time and spend.
+            f"{errors} | {latency} | {money(cost)} | {money(all_cost)} | {per_task} |"  # Costs.
         )  # End mode summary.
         rates = []  # Resolution rates for individual repetitions.
         for repeat in sorted({row["repeat"] for row in subset}):  # Keep repetitions comparable.
@@ -177,14 +216,16 @@ def render_report(  # Compact performance report with optional detailed-answer l
                 all(row["resolved"] for row in subset if row["case"]["id"] == case_id)  # Attempts.
                 for case_id in case_ids  # Count each question once.
             )  # End consistency count; failed attempts prevent an all-attempt pass.
-            consistent.append(f"{mode}: {always}/{len(case_ids)} cases")  # Clear denominator.
+            consistent.append(f"{mode}: {always}/{len(case_ids)} questions")  # Count questions.
     if ranges:  # Keep repeated-run context outside the compact summary table.
-        lines.extend(["", "**Resolution range across repeats:** " + "; ".join(ranges)])  # Variance.
-        lines.extend(["", "**Correct on every attempt:** " + "; ".join(consistent)])  # Reliability.
+        lines.extend(["", "**Pass rate across tries:** " + "; ".join(ranges)])  # Range of scores.
+        lines.extend(["", "**Passed on every try:** " + "; ".join(consistent)])  # Repeat success.
     if answers_file is not None:  # Only link a comparison artifact the caller will actually save.
-        lines.extend(["", f"[Compare all answers and grades]({answers_file})", ""])  # Details.
+        lines.extend([  # Link the full answers separately from the short report.
+            "", f"[Read each answer and why it passed or failed]({answers_file})", "",  # Link.
+        ])  # End answer link.
     if any(row["case"].get("effort") for row in rows):  # Show question difficulty when supplied.
-        lines.extend(["", "| Mode | Effort | Resolved |", "| --- | --- | ---: |"])  # Group table.
+        lines.extend(["", "| Mode | Effort | Passed |", "| --- | --- | ---: |"])  # Group scores.
         for mode in modes:  # Compare each Search mode on the same question groups.
             for effort in ("low", "medium", "high"):  # Use an intuitive difficulty order.
                 sample = [  # Include errors in each group's denominator.
@@ -198,12 +239,26 @@ def render_report(  # Compact performance report with optional detailed-answer l
     judge_time = sum(  # Separate total benchmarking overhead from customer-task time.
         row["judge"]["latency_seconds"] for row in rows if row["judge"] is not None  # All calls.
     )  # End grading-time total.
+    attempts = [  # Count actual HTTP calls, including temporary failures that recovered.
+        attempt for row in rows for name in ("search", "answer", "judge")  # Every API stage.
+        if row[name] is not None for attempt in row[name].get("attempts", [])  # Skipped = none.
+    ]  # End HTTP-call history.
+    retries = sum(  # Extra HTTP calls are separate from the three question repeats.
+        max(0, len(row[name].get("attempts", [])) - 1)  # Calls beyond the initial request.
+        for row in rows for name in ("search", "answer", "judge")  # Each reached stage.
+        if row[name] is not None  # Count exhausted retries as well as recovered errors.
+    )  # End retry count.
+    busy = sum(item.get("status") == 429 for item in attempts)  # Even recovered 429s matter.
     lines.extend([  # Separate customer-task measurements from judging overhead.
-        "", f"**Grading overhead:** {money(overhead)}, {judge_time:.1f}s; separate.",  # Scope.
-        f"Search prices checked {PRICING_DATE}; USD estimates, not an invoice.", "",  # Pricing.
-        "Model costs use token usage and standard rates; missing usage stays unknown.", "",  # USD.
-        "## Case overview", "",  # One row per question/mode, even with repetitions.
-        "| Question | Mode | Resolved | Attempt outcomes |",  # One score per attempt.
+        "", f"**Answer checks:** {money(overhead)}; {judge_time:.1f}s total work.",  # Check costs.
+        "Check times can overlap. They are not the time you waited for the whole run.",  # Time.
+        f"**Extra HTTP calls:** {retries} · **Busy replies (429):** {busy}.", "",  # Reliability.
+        "Answer cost is Search plus writing. Total cost also includes checks.",  # Cost scope.
+        "A retry with missing billing data makes that cost Unknown.",  # Do not hide retry spend.
+        f"Prices checked {PRICING_DATE}; costs are estimates in US dollars.", "",  # Price date.
+        "AI costs use the reported amount of text. Missing cost data stays unknown.", "",  # Cost.
+        "## Each question", "",  # One row per question and Search choice.
+        "| Question | Mode | Passed | Results from each try |",  # One score per try.
         "| --- | --- | ---: | --- |",  # Column alignment.
     ])  # End comparison context.
     groups = {}  # Collect repetitions without repeating whole questions in the report.
@@ -212,7 +267,7 @@ def render_report(  # Compact performance report with optional detailed-answer l
     failures = []  # Save one unresolved example per case/mode for closer inspection.
     for (_, mode), attempts in groups.items():  # Summarize each case once per mode.
         outcomes = " · ".join(  # Show all attempt outcomes without repeating the question.
-            f"{row['repeat']}: {row['outcome']}"  # The grade belongs to this specific attempt.
+            f"{row['repeat']}: {outcome_label(row['outcome'])}"  # Show this try's result.
             for row in sorted(attempts, key=lambda item: item["repeat"])  # Stable order.
         )  # End attempt outcome list.
         resolved = sum(row["resolved"] for row in attempts)  # Successes across repetitions.
@@ -222,9 +277,9 @@ def render_report(  # Compact performance report with optional detailed-answer l
         unresolved = [row for row in attempts if not row["resolved"]]  # Keep poor outcomes visible.
         if unresolved:  # Inspect one example; the JSON contains every repetition.
             failures.append((unresolved[0], len(unresolved)))  # Representative failure and count.
-    lines.extend(["", "## Needs a closer look", ""])  # Details only where needed.
+    lines.extend(["", "## What needs work", ""])  # Explain tries that did not pass.
     if not failures:  # Avoid filling successful reports with repeated source text.
-        lines.extend(["All attempts resolved. Spot-check grades before deciding.", ""])  # Audit.
+        lines.extend(["All tries passed. Read a few answers yourself too.", ""])  # Human review.
     for row, count in failures:  # Show concise diagnostic context.
         case = row["case"]  # Local verified answer and rubric.
         question = case.get("label", case["question"])  # Full instructions remain in JSON.
@@ -242,10 +297,11 @@ def render_report(  # Compact performance report with optional detailed-answer l
         expected_text = preview(case["expected_answer"])  # Full gold labels stay in the raw file.
         lines.extend([  # Keep each issue to the essential comparison.
             f"### {question} — {row['mode']}", "",  # Human-readable case heading.
-            f"**{row['outcome']}** · {count} unresolved; repeat {row['repeat']}.", "",  # Run.
+            f"**{outcome_label(row['outcome'])}** · {count} did not pass; "  # Result and count.
+            f"try {row['repeat']}.", "",  # The example shown here.
             f"**Answer:** {answer_text}", "",  # Customer-answer preview.
-            f"**Expected:** {expected_text}", "",  # Verified-answer preview.
-            f"**Assessment:** {preview(note, 360)}", "",  # More room for a specific diagnosis.
+            f"**Answer key:** {expected_text}", "",  # The checked answer to compare against.
+            f"**Why:** {preview(note, 360)}", "",  # Explain the result in a short note.
         ])  # End issue context.
         citations = candidate["citations"] if candidate else []  # Prefer the answer's citations.
         results = row["search"]["response"].get("results", [])  # Actual retrieved sources.
@@ -264,12 +320,12 @@ def render_report(  # Compact performance report with optional detailed-answer l
         "---", "",  # Methodology footer.
         (  # Keep stage attribution explicit.
             f"**Errors:** Search {stages['search']}, answer {stages['answer']}, "  # Task errors.
-            f"judge {stages['judge']}."  # Evaluation errors.
+            f"answer check {stages['judge']}."  # Failed answer checks.
         ),  # End attribution.
-        "All attempts count. Judge errors are ungraded, not wrong answers.",  # Denominator.
-        "Partial, unsupported, and abstained answers remain unresolved.",  # Outcome semantics.
-        "Grades are automated. Audit successes and failures (at least 10%).",  # Human check.
-        "A separate grading model helps, but automated grades still need human review.",  # Limit.
-        f"Answer model: `{ANSWER_MODEL}`. Judge: `{JUDGE_MODEL}`.",  # Fixed model snapshots.
+        "Every try counts. A failed answer check does not mean the answer was wrong.",  # Rule.
+        "Missing details, missing proof, or not enough information do not pass.",  # Results.
+        "Read at least 1 in 10 answers yourself, including passed and failed tries.",  # Review.
+        "A second AI checks each answer. It can make mistakes too.",  # Keep a human check.
+        f"Checking AI: `{rows[0]['settings'].get('models', {}).get('judge', JUDGE_MODEL)}`.",  # AI.
     ])  # End interpretation notes.
     return "\n".join(lines) + "\n"  # Return the complete report.

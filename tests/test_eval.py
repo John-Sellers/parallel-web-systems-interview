@@ -2,10 +2,11 @@ import contextlib  # Capture console output during offline runs.
 import copy  # Make independent result fixtures.
 import io  # In-memory terminal output.
 import json  # Fake API response bodies and saved artifacts.
+import logging  # Built-in logger handlers for test isolation.
 import os  # Verify relative-path output.
 import tempfile  # Isolate integration-test files.
 import unittest  # Standard-library test runner.
-from unittest.mock import Mock, patch  # Replace network and credentials.
+from unittest.mock import MagicMock, Mock, patch  # Replace network and credentials.
 
 import requests  # Real session/response interfaces for mocks.
 
@@ -15,6 +16,7 @@ from src.eval import main, run_case  # Whole pipeline and CLI.
 from utils.evaluation import (  # Actual scoring and report builders.
     assess_answer, model_cost, render_answers, render_report, total_cost,  # Helpers.
 )  # End evaluation imports.
+from utils.logger import configure_logging, log_result, logger  # Actual terminal logging.
 
 
 def sample_case() -> dict:  # A factual question with deliberately different reference URLs.
@@ -58,6 +60,7 @@ def model_body(result: dict, model: str = ANSWER_MODEL) -> dict:  # Fake OpenAI 
 def http_response(body: dict, status: int = 200) -> Mock:  # A network-free HTTP response.
     response = Mock(spec=requests.Response)  # Match the actual response interface.
     response.status_code = status  # HTTP status under test.
+    response.headers = {}  # No rate-limit headers unless a test supplies them.
     response.text = json.dumps(body)  # Model helper parses raw JSON text.
     response.json.return_value = body  # Search helper decodes via response.json().
     return response  # Reusable fake response.
@@ -73,10 +76,19 @@ def pipeline_responses() -> list[Mock]:  # Responses for one complete successful
 
 class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure policies.
     def setUp(self) -> None:  # Each test starts with fresh offline objects.
+        logger.handlers.clear()  # Remove any previous test's output handler.
+        logger.addHandler(logging.NullHandler())  # Keep direct pipeline tests quiet.
+        self.pacing = patch("api.http.limiter_for")  # Avoid real waits in offline pipeline tests.
+        self.pacing.start().return_value.wait.return_value = 0.0  # Fake queue duration.
+        self.addCleanup(self.pacing.stop)  # Restore real pacing after this test.
         self.client = Mock(spec=requests.Session)  # No network calls.
         self.keys = {  # Fake secrets only; no real credentials in tests.
             "parallel": "fake-parallel-key", "openai": "fake-openai-key",  # Both providers.
         }  # End credentials.
+
+    def tearDown(self) -> None:  # Avoid keeping a handler bound to a captured test stream.
+        logger.handlers.clear()  # Each CLI invocation configures its own logger.
+        logger.addHandler(logging.NullHandler())  # Keep later standalone helpers quiet.
 
     def completed_row(self) -> dict:  # Run the real pipeline against fake HTTP responses.
         self.client.post.side_effect = pipeline_responses()  # Supply three recorded outcomes.
@@ -127,14 +139,14 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
     def test_search_timeout_skips_model_calls(self) -> None:  # Never hide provider failures.
         self.client.post.side_effect = requests.Timeout("Search timeout")  # Fake transport failure.
         row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Record the failure.
-        self.client.post.assert_called_once()  # No retry and no model calls.
+        self.assertEqual(self.client.post.call_count, 3)  # Stop after two timeout retries.
         self.assertEqual(row["error_stage"], "search")  # Attribute the failure correctly.
         self.assertIsNone(row["answer"])  # No unsupported fallback answer.
         self.assertIsNone(row["costs"]["task"])  # Unknown billing is not free.
 
     def test_answer_failure_skips_judging(self) -> None:  # Save the successful evidence anyway.
         self.client.post.side_effect = pipeline_responses()[:1] + [  # Search then answer failure.
-            http_response({"error": "Unavailable"}, 503),  # Provider error.
+            *[http_response({"error": "Unavailable"}, 503) for _ in range(3)],  # Retry budget.
         ]  # End sequence.
         row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Full stage policy.
         self.assertEqual(row["error_stage"], "answer")  # Do not blame the Search provider.
@@ -144,7 +156,7 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
 
     def test_judge_failure_preserves_answer_and_denominator(self) -> None:  # Ungraded isn't wrong.
         self.client.post.side_effect = pipeline_responses()[:2] + [  # Valid answer, failed judge.
-            http_response({"error": "Rate limited"}, 429),  # Failed evaluation request.
+            *[http_response({"error": "Rate limited"}, 429) for _ in range(3)],  # Three calls.
         ]  # End sequence.
         failed = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Preserve all stages.
         self.assertEqual(failed["error_stage"], "judge")  # Evaluation-stage failure.
@@ -153,7 +165,7 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         success = self.completed_row()  # A second attempt resolves normally.
         report = render_report([failed, success])  # Both attempts remain in primary metrics.
         self.assertIn("1/2 (50%)", report)  # Never grade only the successful subset.
-        self.assertIn("judge 1", report)  # Keep error attribution visible.
+        self.assertIn("answer check 1", report)  # Keep error attribution visible.
 
     def test_task_timing_excludes_judging(self) -> None:  # Compare application latency fairly.
         self.client.post.side_effect = pipeline_responses()  # Known stage order.
@@ -187,9 +199,9 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
     def test_model_cost_uses_actual_tokens_and_cached_discount(self) -> None:  # Billing estimates.
         response = model_body(candidate())  # 100 input tokens and 20 output tokens.
         trace = {"response": response}  # No estimated token counts from prompt text.
-        self.assertAlmostEqual(model_cost(trace), 0.000165)  # Mini's standard published rates.
+        self.assertAlmostEqual(model_cost(trace), 0.000044)  # Luna's published rates.
         response["usage"]["prompt_tokens_details"] = {"cached_tokens": 40}  # Discounted input.
-        self.assertAlmostEqual(model_cost(trace), 0.000138)  # Cache discount applies only once.
+        self.assertAlmostEqual(model_cost(trace), 0.0000368)  # Cache discount applies once.
         response["model"] = JUDGE_MODEL  # A different model has different rates.
         self.assertAlmostEqual(model_cost(trace), 0.00046)  # Grader's input/cache/output prices.
         response["usage"]["prompt_tokens_details"]["cached_tokens"] = 101  # Impossible count.
@@ -197,8 +209,8 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         self.assertIsNone(model_cost({"response": {}}))  # Missing usage is not zero.
         self.assertIsNone(total_cost([0.001, None]))  # Unknown spend stays unknown.
         report = render_report([self.completed_row()])  # Human cost disclosure.
-        self.assertIn("missing usage stays unknown", report)  # Explicit billing scope.
-        self.assertIn("separate grading model", report)  # Grader still needs human review.
+        self.assertIn("Missing cost data stays unknown", report)  # Explicit billing scope.
+        self.assertIn("A second AI checks each answer", report)  # Grader still needs human review.
 
     def test_long_grading_prompt_uses_published_tier(self) -> None:  # Long-context pricing.
         response = model_body(grade(), JUDGE_MODEL)  # A larger context than the practice set.
@@ -238,10 +250,25 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         report = render_report([first, second])  # Summarize both attempts.
         self.assertIn("0%–100%", report)  # Each repetition contains only one case in this fixture.
         self.assertIn(  # Preserve every attempt's outcome in one question row.
-            "| When is the concert? | fast | 1/2 | 1: Correct · 2: Partial |", report,  # Results.
+            "| When is the concert? | fast | 1/2 | 1: Passed · 2: Missing details |",  # Results.
+            report,  # The saved report.
         )  # End row assertion.
-        self.assertIn("Correct on every attempt:** fast: 0/1 cases", report)  # No all-attempt pass.
+        self.assertIn("Passed on every try:** fast: 0/1 questions", report)  # No all-attempt pass.
         self.assertEqual(report.count("### When is the concert?"), 1)  # One unresolved example.
+
+    def test_simple_labels_and_whole_run_time(self) -> None:  # Keep reports easy to read.
+        row = self.completed_row()  # Start with a full test record.
+        row.update(resolved=False, outcome="Abstained", run_seconds=12.5)  # Saved data stays valid.
+        report = render_report([row])  # Use the simple name in the short report.
+        answers = render_answers([row])  # Use the same name in the full answers.
+        with contextlib.redirect_stderr(io.StringIO()) as output:  # Capture result logs.
+            configure_logging()  # Normal terminal output.
+            log_result(row, 1, 1)  # Show this result as the runner would.
+        for text in (report, answers, output.getvalue()):  # Check all human-facing output.
+            self.assertIn("Not enough information", text)  # Plain-language result.
+            self.assertNotIn("Abstained", text)  # Hide the old technical label.
+        self.assertIn("All tests took 12.5 seconds", report)  # Actual wait time is shown.
+        self.assertEqual(row["outcome"], "Abstained")  # Display names do not rewrite saved data.
 
     def test_dry_run_does_not_load_credentials_or_open_connections(self) -> None:  # Free preview.
         arguments = [  # Three repetitions across two Search modes.
@@ -253,8 +280,9 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                 patch("src.eval.requests.Session") as session,  # HTTP session constructor.
                 patch("src.eval.os.makedirs") as mkdir,  # Output directory creation.
             ):  # End patched boundaries.
-                with contextlib.redirect_stdout(io.StringIO()) as output:  # Capture planned budget.
-                    self.assertEqual(main(), 0)  # Successful preview.
+                with contextlib.redirect_stdout(io.StringIO()) as output:  # Capture JSON payloads.
+                    with contextlib.redirect_stderr(output):  # Capture budget and progress logs.
+                        self.assertEqual(main(), 0)  # Successful preview.
         key.assert_not_called()  # No secrets required.
         session.assert_not_called()  # No API calls.
         mkdir.assert_not_called()  # No output directories.
@@ -268,7 +296,8 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         with patch("sys.argv", args), patch("src.eval.load_cases", return_value=cases):  # Dataset.
             with patch("src.eval.requests.Session") as session:  # No network during a preview.
                 with contextlib.redirect_stdout(io.StringIO()) as output:  # Inspect payloads.
-                    self.assertEqual(main(), 0)  # The second question remains selectable.
+                    with contextlib.redirect_stderr(io.StringIO()):  # Hide routine progress logs.
+                        self.assertEqual(main(), 0)  # The second question remains selectable.
         session.assert_not_called()  # Filtering does not require credentials or requests.
         self.assertIn("HIGH OBJECTIVE", output.getvalue())  # Correct question selected.
         self.assertNotIn("LOW OBJECTIVE", output.getvalue())  # Other effort level excluded.
@@ -295,26 +324,58 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                 http_response(model_body(grade("partial"), JUDGE_MODEL)),  # New grading call.
             ]  # End second attempt.
             + pipeline_responses()[:2]  # Third attempt produces evidence and an answer.
-            + [http_response({"error": {"message": "Rate limited"}}, 429)]  # Its judge fails.
+            + [  # A temporary judge failure is retried within the same question try.
+                http_response({"error": {"message": "Rate limited"}}, 429)  # Still busy.
+                for _ in range(3)  # Exhaust the HTTP retry budget.
+            ]  # End judge retries.
         )  # End response sequence.
         rows = [  # Repeat the same question, objective, queries, mode, and settings.
             run_case(self.client, self.keys, sample_case(), "fast", repeat)  # Fresh full pipeline.
             for repeat in (1, 2, 3)  # Exactly three attempts, including a failed judge.
         ]  # End recorded attempts.
-        self.assertEqual(self.client.post.call_count, 9)  # No retries or answer reuse.
+        self.assertEqual(self.client.post.call_count, 11)  # Nine base calls plus two retries.
         self.assertEqual([row["resolved"] for row in rows], [True, False, False])  # Grade each one.
         report = render_report(rows, answers_file="answers.md")  # No best-of-three scoring.
         self.assertIn("1/3 (33%)", report)  # The failed grade remains in the denominator.
-        self.assertIn("1: Correct · 2: Partial · 3: Ungraded", report)  # No hidden bad outcomes.
-        self.assertIn("Correct on every attempt:** fast: 0/1 cases", report)  # Consistency failed.
+        self.assertIn(  # Keep every try's result visible.
+            "1: Passed · 2: Missing details · 3: Could not check", report,  # Simple labels.
+        )  # End result check.
+        self.assertIn("Passed on every try:** fast: 0/1 questions", report)  # Consistency failed.
         answers = render_answers(rows)  # Inspect every output, including the ungraded answer.
         self.assertIn(partial["answer"], answers)  # Preserve the complete second answer.
-        self.assertIn("### Attempt 3 — Ungraded", answers)  # A grading failure is visible.
+        self.assertIn("### Try 3 — Could not check", answers)  # A grading failure is visible.
         self.assertIn("Rate limited", answers)  # Explain the failure in the comparison.
+
+    def test_verbose_error_logs_redact_both_credentials(self) -> None:  # Real error boundary.
+        error = {"error": {"message": "fake-openai-key fake-parallel-key"}}  # Echoed fake secrets.
+        self.client.post.side_effect = [  # Search succeeds; OpenAI echoes both fake credentials.
+            http_response({"results": evidence()}),  # Retrieved evidence.
+            http_response(error, 401),  # Authentication failure with an echoed key in its body.
+        ]  # End responses.
+        with contextlib.redirect_stderr(io.StringIO()) as output:  # Capture real logger output.
+            configure_logging(verbose=True)  # Include every stage diagnostic.
+            row = run_case(self.client, self.keys, sample_case(), "fast", 1)  # Actual redaction.
+            log_result(row, 1, 3)  # Render the result as the CLI does.
+        text = output.getvalue()  # Inspect public logs, not only the saved row.
+        for secret in self.keys.values():  # Both provider credentials must remain hidden.
+            self.assertNotIn(secret, text)  # No secrets in verbose or error output.
+        self.assertIn("ERROR", text)  # Errors receive their own severity.
+        self.assertIn("answer failed:", text)  # Identify the stage that failed.
+        self.assertIn("[REDACTED]", text)  # Keep a useful diagnostic while masking credentials.
+        self.assertIn("Search started", text)  # Stage details are available in verbose mode.
+        self.assertNotIn("Check started", text)  # A skipped stage must not appear to have run.
 
     def test_cli_writes_complete_repeated_run_with_relative_paths(self) -> None:  # Saved artifacts.
         root = os.getcwd()  # Restore the caller's working directory afterward.
-        self.client.post.side_effect = pipeline_responses() * 6  # Three attempts per mode.
+        clients = []  # Each test must use its own connection.
+        session_type = requests.Session  # Keep the real class before patching the constructor.
+
+        def new_session() -> MagicMock:  # Build one private HTTP connection per test.
+            client = MagicMock(spec=session_type)  # No real web calls.
+            client.__enter__.return_value = client  # Use this client inside the context manager.
+            client.post.side_effect = pipeline_responses()  # This test's own Search/answer/check.
+            clients.append(client)  # Keep clients so we can check all were closed.
+            return client  # No shared response queue between threads.
         with tempfile.TemporaryDirectory() as folder:  # Do not modify project datasets or runs.
             try:  # Always restore the working directory, including after assertion failures.
                 os.chdir(folder)  # Exercise the relative-path workflow.
@@ -326,9 +387,11 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                     patch("sys.argv", arguments),  # Repeated comparison command.
                     patch("src.eval.api_key", side_effect=self.keys.values()),  # Fake credential.
                 ):  # End CLI configuration.
-                    with patch("src.eval.requests.Session") as session:  # Replace all networking.
-                        session.return_value.__enter__.return_value = self.client  # Offline client.
-                        with contextlib.redirect_stdout(io.StringIO()):  # Keep test output short.
+                    with patch("src.eval.requests.Session", side_effect=new_session):  # Clients.
+                        with (  # Capture payload output and the colored-logger stream separately.
+                            contextlib.redirect_stdout(io.StringIO()),  # Standard output.
+                            contextlib.redirect_stderr(io.StringIO()),  # Progress logs.
+                        ):  # End terminal capture.
                             self.assertEqual(main(), 0)  # Every fake call succeeded.
                 run = "runs/" + os.listdir("runs")[0]  # Auto-created output directory.
                 with open(run + "/results.json", encoding="utf-8") as file:  # Saved output.
@@ -337,7 +400,10 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                 self.assertEqual(len(rows), 6)  # All three attempts and both modes are preserved.
                 self.assertEqual({row["repeat"] for row in rows}, {1, 2, 3})  # Attempt numbers.
                 self.assertTrue(all(row["resolved"] for row in rows))  # Alternative source works.
-                self.assertEqual(self.client.post.call_count, 18)  # Six full pipeline executions.
+                self.assertEqual(len(clients), 6)  # One connection for each try and Search choice.
+                calls = sum(client.post.call_count for client in clients)  # Count every call.
+                self.assertEqual(calls, 18)  # Three calls per try.
+                self.assertTrue(all(client.__exit__.called for client in clients))  # All closed.
                 for mode in ("fast", "basic"):  # Same configuration is repeated three times.
                     sample = [row for row in rows if row["mode"] == mode]  # This mode's attempts.
                     self.assertEqual(len(sample), 3)  # No attempt reused as another result.
@@ -353,8 +419,8 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                 self.assertTrue(os.path.isfile(run + "/report.md"))  # Human report saved too.
                 with open(run + "/answers.md", encoding="utf-8") as file:  # Complete comparison.
                     answers = file.read()  # Each answer remains separately reviewable.
-                self.assertEqual(answers.count("### Attempt"), 6)  # Three answers for each mode.
-                self.assertIn("### Attempt 3 — Correct", answers)  # Final attempt is not omitted.
+                self.assertEqual(answers.count("### Try"), 6)  # Three answers for each mode.
+                self.assertIn("### Try 3 — Passed", answers)  # Final attempt is not omitted.
             finally:  # Leave the surrounding test runner unchanged.
                 os.chdir(root)  # Restore the original project root.
 

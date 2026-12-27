@@ -15,7 +15,7 @@ from api.llm import (  # Fixed models and the two model stages.
 from api.search import api_key, build_request, search  # Parallel API helpers.
 from utils.evaluation import (  # Scoring, billing estimates, and presentation.
     PRICING_DATE, assess_answer, load_cases, model_cost,  # Data, scoring, and model costs.
-    render_report, search_cost, total_cost,  # Presentation and remaining cost helpers.
+    render_answers, render_report, search_cost, total_cost,  # Reports and remaining costs.
 )  # End helper imports.
 
 K = 10  # Maximum results per Search call.
@@ -83,13 +83,14 @@ def run_case(  # Execute one controlled Search → answer → grade attempt.
 
 def main() -> int:  # Read options, execute the experiment, and save artifacts.
     parser = argparse.ArgumentParser(description="Evaluate supported customer answers.")  # CLI.
-    parser.add_argument("--cases", default="data/practice.json")  # Relative dataset filename.
+    parser.add_argument("--cases", default="data/nfc_west.json")  # Relative dataset filename.
+    parser.add_argument("--effort", choices=["low", "medium", "high"])  # Optional question group.
     parser.add_argument(  # Hold model settings fixed while comparing Search modes.
         "--modes", nargs="+", choices=["turbo", "fast", "basic", "advanced"],  # Allowed modes.
         default=["fast"],  # Small default run.
     )  # End mode option.
     parser.add_argument("--limit", type=int)  # Maximum questions, not maximum API calls.
-    parser.add_argument("--repeats", type=int, default=1)  # Use three for repeated comparisons.
+    parser.add_argument("--repeats", type=int, default=3)  # Repeat the full pipeline three times.
     parser.add_argument("--dry-run", action="store_true")  # Free preview without credentials.
     args = parser.parse_args()  # Parse terminal arguments.
     if args.limit is not None and args.limit < 1:  # Reject nonsensical case limits.
@@ -97,6 +98,10 @@ def main() -> int:  # Read options, execute the experiment, and save artifacts.
     if args.repeats < 1:  # Require at least one attempt per configuration.
         parser.error("--repeats must be a positive integer.")  # Explain invalid input.
     cases = load_cases(args.cases)  # Validate grading fields before calling either provider.
+    if args.effort is not None:  # Select question difficulty independently of Search mode.
+        cases = [case for case in cases if case.get("effort") == args.effort]  # Matching questions.
+        if not cases:  # Avoid an empty experiment when the dataset has no matching tags.
+            parser.error(f"No {args.effort}-effort cases in {args.cases}.")  # Clear filter error.
     if args.limit is not None:  # Optionally select the first N cases.
         cases = cases[:args.limit]  # A larger limit does not create extra questions.
     modes = list(dict.fromkeys(args.modes))  # Avoid duplicate modes without changing their order.
@@ -137,14 +142,18 @@ def main() -> int:  # Read options, execute the experiment, and save artifacts.
                     )  # End progress output.
 
     serialized = json.dumps(rows, indent=2) + "\n"  # Save full inputs, outputs, usage, and timing.
-    report = render_report(rows)  # Compare resolved answers instead of URL matches.
+    report = render_report(rows, answers_file="answers.md")  # Compact performance summary.
+    answers = render_answers(rows)  # Group every answer and grade by question and mode.
     for secret in keys.values():  # Final safeguard for any credential echoed by a provider.
         serialized = serialized.replace(secret, "[REDACTED]")  # Redact raw artifacts.
         report = report.replace(secret, "[REDACTED]")  # Redact rendered diagnostics too.
+        answers = answers.replace(secret, "[REDACTED]")  # Protect the answer-comparison file.
     with open(f"{output_directory}/results.json", "w", encoding="utf-8") as file:  # Raw file.
         file.write(serialized)  # Complete experiment record.
     with open(f"{output_directory}/report.md", "w", encoding="utf-8") as file:  # Human report.
         file.write(report)  # Short summary and unresolved examples.
+    with open(f"{output_directory}/answers.md", "w", encoding="utf-8") as file:  # Full answers.
+        file.write(answers)  # Compare attempts without opening large JSON traces.
     print(f"Saved results and report to {output_directory}")  # Show the artifact directory.
     return 1 if any(row["error"] is not None for row in rows) else 0  # Nonzero on stage errors.
 

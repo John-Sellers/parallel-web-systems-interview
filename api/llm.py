@@ -8,7 +8,7 @@ import requests  # Keep the existing HTTP library.
 ENDPOINT = "https://api.openai.com/v1/chat/completions"  # OpenAI chat endpoint.
 ANSWER_MODEL = "gpt-5.4-mini-2026-03-17"  # Fixed version for concise customer answers.
 JUDGE_MODEL = "gpt-5.4-2026-03-05"  # Larger, separate model for grading.
-MAX_OUTPUT_TOKENS = 1500  # Bound the short structured answer or grade.
+MAX_OUTPUT_TOKENS = 3000  # Allow complete coaching histories; same cap for every Search mode.
 
 ANSWER_PROMPT = (  # Keep this instruction identical across Search modes.
     "Answer the customer question using ONLY the supplied source excerpts. "  # Evidence only.

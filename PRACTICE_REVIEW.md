@@ -1,6 +1,6 @@
 # Worked practice review
 
-This review documents the previous Python/SQLite practice dataset. The default dataset now contains six non-developer customer scenarios; the figures below do not apply to those new cases.
+This review documents the previous Python/SQLite practice dataset. The included dataset now contains NFC West football questions; the figures below do not apply to the current cases.
 
 Run: December 27, 2026. Raw artifacts: [report](runs/practice-comparison/report.md), [per-call results](runs/practice-comparison/results.jsonl), and [configuration snapshot](runs/practice-comparison/config.json).
 

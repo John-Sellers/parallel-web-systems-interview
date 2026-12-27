@@ -28,6 +28,8 @@ def load_cases(path: str) -> list[dict]:  # Read a relative dataset filename.
         if case["id"] in seen:  # Grouping requires distinct identifiers.
             raise ValueError(f"Duplicate case ID: {case['id']}")  # Reject duplicate cases.
         seen.add(case["id"])  # Remember this identifier.
+        if "effort" in case and case["effort"] not in ("low", "medium", "high"):  # Optional tag.
+            raise ValueError("Case effort must be low, medium, or high.")  # Reject unknown groups.
         queries = case.get("search_queries")  # Authored queries remain the controlled input.
         if not isinstance(queries, list) or not 1 <= len(queries) <= 3:  # Search API contract.
             raise ValueError("Each case needs one to three search queries.")  # Fail before calls.
@@ -100,7 +102,39 @@ def table_text(text: str) -> str:  # Keep generated text from breaking Markdown 
     return " ".join(text.split()).replace("|", "\\|")  # Flatten lines and escape separators.
 
 
-def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # Human report.
+def preview(text: str, limit: int = 240) -> str:  # Keep long history answers out of the summary.
+    text = " ".join(text.split())  # Flatten list formatting into a short paragraph.
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"  # Clip long text.
+
+
+def render_answers(rows: list[dict]) -> str:  # Group full answers without extra model calls.
+    lines = [  # Keep the full answers separate from the compact performance summary.
+        "# Answers across attempts", "",  # Title and spacing.
+        "[Performance summary](report.md) · [Full traces](results.json)", "",  # Evidence links.
+        "Each attempt uses the same configured inputs and makes fresh API calls.", "",  # Scope.
+    ]  # End introduction.
+    groups = {}  # One section for each question and Search mode.
+    for row in rows:  # Keep the experiment's original case order.
+        groups.setdefault((row["case"]["id"], row["mode"]), []).append(row)  # Group attempts.
+    for (_, mode), attempts in groups.items():  # Compare the same configuration together.
+        case = attempts[0]["case"]  # Shared question and verified answer key.
+        label = case.get("label", case["question"])  # Short heading for long research questions.
+        lines.extend([f"## {label} — {mode}", "", case["question"], ""])  # Full task once.
+        for row in sorted(attempts, key=lambda item: item["repeat"]):  # Attempt-number order.
+            trace = row["answer"]  # Missing after a Search failure.
+            answer = trace["result"] if trace is not None else None  # Missing after answer errors.
+            note = row["evaluation"]["explanation"] if row["evaluation"] else row["error"]  # Grade.
+            lines.extend([  # Preserve each full answer, including failed or ungraded attempts.
+                f"### Attempt {row['repeat']} — {row['outcome']}", "",  # Identify this attempt.
+                answer["answer"] if answer else "No answer was produced.", "",  # Full answer.
+                f"**Assessment:** {note}", "",  # Grade or stage failure.
+            ])  # End attempt details; citation URLs remain in the full traces.
+    return "\n".join(lines) + "\n"  # Human-readable comparison without changing any scores.
+
+
+def render_report(  # Compact performance report with optional detailed-answer link.
+    rows: list[dict], raw_file: str = "results.json", answers_file: str | None = None,  # Artifacts.
+) -> str:  # Return Markdown without changing the saved experiment records.
     modes = sorted({row["mode"] for row in rows})  # One summary per Search configuration.
     case_count = len({row["case"]["id"] for row in rows})  # Count questions, not repetitions.
     repeats = len({row["repeat"] for row in rows})  # Actual completed experiment repetitions.
@@ -108,12 +142,14 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
         "# Answer evaluation", "",  # Title and spacing.
         f"Cases: {case_count} · Attempts: {len(rows)} · Repeats: {repeats}", "",  # Scope.
         "**Resolved = fully correct and supported by retrieved evidence.**", "",  # Main metric.
-        f"[Open full responses]({raw_file}) for answers, grades, and evidence.", "",  # Details.
+        f"[Open full responses]({raw_file}): questions, answers, grades, evidence.", "",  # Details.
+        "Long answers and assessments below are shortened previews.", "",  # Keep scope explicit.
         "## Performance at a glance", "",  # Compact mode comparison.
         "| Mode | Resolved | Errors | Median task (s) | Task cost | Cost/resolved |",  # Metrics.
         "| --- | ---: | ---: | ---: | ---: | ---: |",  # Table alignment.
     ]  # End report opening.
     ranges = []  # Repeated-run score ranges, when available.
+    consistent = []  # Cases that resolved on every attempt, rather than just once.
     for mode in modes:  # Aggregate every attempted case, including errors.
         subset = [row for row in rows if row["mode"] == mode]  # This mode's records.
         resolved = sum(row["resolved"] for row in subset)  # Fully supported correct answers.
@@ -136,8 +172,28 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
             rates.append(sum(row["resolved"] for row in sample) / len(sample))  # Include errors.
         if len(rates) > 1:  # One repetition cannot establish run-to-run variance.
             ranges.append(f"{mode}: {min(rates):.0%}–{max(rates):.0%}")  # Observed score range.
+            case_ids = {row["case"]["id"] for row in subset}  # Unique questions in this mode.
+            always = sum(  # A case passes this stricter check only when every attempt resolved.
+                all(row["resolved"] for row in subset if row["case"]["id"] == case_id)  # Attempts.
+                for case_id in case_ids  # Count each question once.
+            )  # End consistency count; failed attempts prevent an all-attempt pass.
+            consistent.append(f"{mode}: {always}/{len(case_ids)} cases")  # Clear denominator.
     if ranges:  # Keep repeated-run context outside the compact summary table.
         lines.extend(["", "**Resolution range across repeats:** " + "; ".join(ranges)])  # Variance.
+        lines.extend(["", "**Correct on every attempt:** " + "; ".join(consistent)])  # Reliability.
+    if answers_file is not None:  # Only link a comparison artifact the caller will actually save.
+        lines.extend(["", f"[Compare all answers and grades]({answers_file})", ""])  # Details.
+    if any(row["case"].get("effort") for row in rows):  # Show question difficulty when supplied.
+        lines.extend(["", "| Mode | Effort | Resolved |", "| --- | --- | ---: |"])  # Group table.
+        for mode in modes:  # Compare each Search mode on the same question groups.
+            for effort in ("low", "medium", "high"):  # Use an intuitive difficulty order.
+                sample = [  # Include errors in each group's denominator.
+                    row for row in rows  # Inspect every attempt.
+                    if row["mode"] == mode and row["case"].get("effort") == effort  # Group filter.
+                ]  # End group sample.
+                if sample:  # Omit groups that were not run.
+                    resolved = sum(row["resolved"] for row in sample)  # Supported correct answers.
+                    lines.append(f"| {mode} | {effort} | {resolved}/{len(sample)} |")  # Score.
     overhead = total_cost([row["costs"]["judge"] for row in rows])  # Evaluation-only charges.
     judge_time = sum(  # Separate total benchmarking overhead from customer-task time.
         row["judge"]["latency_seconds"] for row in rows if row["judge"] is not None  # All calls.
@@ -147,7 +203,7 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
         f"Search prices checked {PRICING_DATE}; USD estimates, not an invoice.", "",  # Pricing.
         "Model costs use token usage and standard rates; missing usage stays unknown.", "",  # USD.
         "## Case overview", "",  # One row per question/mode, even with repetitions.
-        "| Question | Mode | Resolved | Outcome |",  # Small, readable table.
+        "| Question | Mode | Resolved | Attempt outcomes |",  # One score per attempt.
         "| --- | --- | ---: | --- |",  # Column alignment.
     ])  # End comparison context.
     groups = {}  # Collect repetitions without repeating whole questions in the report.
@@ -155,11 +211,14 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
         groups.setdefault((row["case"]["id"], row["mode"]), []).append(row)  # Group attempts.
     failures = []  # Save one unresolved example per case/mode for closer inspection.
     for (_, mode), attempts in groups.items():  # Summarize each case once per mode.
-        outcomes = {row["outcome"] for row in attempts}  # Detect inconsistent repetitions.
-        outcome = next(iter(outcomes)) if len(outcomes) == 1 else "Mixed"  # Clear label.
+        outcomes = " · ".join(  # Show all attempt outcomes without repeating the question.
+            f"{row['repeat']}: {row['outcome']}"  # The grade belongs to this specific attempt.
+            for row in sorted(attempts, key=lambda item: item["repeat"])  # Stable order.
+        )  # End attempt outcome list.
         resolved = sum(row["resolved"] for row in attempts)  # Successes across repetitions.
-        question = table_text(attempts[0]["case"]["question"])  # Safe table text.
-        lines.append(f"| {question} | {mode} | {resolved}/{len(attempts)} | {outcome} |")  # Row.
+        case = attempts[0]["case"]  # Repeated attempts share one question.
+        question = table_text(case.get("label", case["question"]))  # Prefer a short display name.
+        lines.append(f"| {question} | {mode} | {resolved}/{len(attempts)} | {outcomes} |")  # Row.
         unresolved = [row for row in attempts if not row["resolved"]]  # Keep poor outcomes visible.
         if unresolved:  # Inspect one example; the JSON contains every repetition.
             failures.append((unresolved[0], len(unresolved)))  # Representative failure and count.
@@ -168,6 +227,7 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
         lines.extend(["All attempts resolved. Spot-check grades before deciding.", ""])  # Audit.
     for row, count in failures:  # Show concise diagnostic context.
         case = row["case"]  # Local verified answer and rubric.
+        question = case.get("label", case["question"])  # Full instructions remain in JSON.
         candidate = row["answer"]["result"] if row["answer"] is not None else None  # May be absent.
         assessment = row["evaluation"]  # None when the judge failed or was skipped.
         note = assessment["explanation"] if assessment else row["error"]  # Assessment or error.
@@ -178,12 +238,14 @@ def render_report(rows: list[dict], raw_file: str = "results.json") -> str:  # H
                 error = error.get("message")  # Display the short provider diagnostic.
             if isinstance(error, str):  # Retain compatibility with simple text diagnostics.
                 note = error  # Avoid dumping an API envelope into the report.
+        answer_text = preview(candidate["answer"] if candidate else "No answer.")  # Answer preview.
+        expected_text = preview(case["expected_answer"])  # Full gold labels stay in the raw file.
         lines.extend([  # Keep each issue to the essential comparison.
-            f"### {case['question']} — {row['mode']}", "",  # Human-readable case heading.
+            f"### {question} — {row['mode']}", "",  # Human-readable case heading.
             f"**{row['outcome']}** · {count} unresolved; repeat {row['repeat']}.", "",  # Run.
-            f"**Answer:** {candidate['answer'] if candidate else 'No answer.'}", "",  # Candidate.
-            f"**Expected:** {case['expected_answer']}", "",  # Verified answer.
-            f"**Assessment:** {note}", "",  # Specific reason to inspect.
+            f"**Answer:** {answer_text}", "",  # Customer-answer preview.
+            f"**Expected:** {expected_text}", "",  # Verified-answer preview.
+            f"**Assessment:** {preview(note, 360)}", "",  # More room for a specific diagnosis.
         ])  # End issue context.
         citations = candidate["citations"] if candidate else []  # Prefer the answer's citations.
         results = row["search"]["response"].get("results", [])  # Actual retrieved sources.

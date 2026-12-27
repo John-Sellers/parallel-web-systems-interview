@@ -12,7 +12,9 @@ import requests  # Real session/response interfaces for mocks.
 from api.llm import ANSWER_MODEL, JUDGE_MODEL, generate_answer  # Actual model request builder.
 from api.search import build_request, search  # Actual Search integration.
 from src.eval import main, run_case  # Whole pipeline and CLI.
-from utils.evaluation import assess_answer, model_cost, render_report, total_cost  # Scoring.
+from utils.evaluation import (  # Actual scoring and report builders.
+    assess_answer, model_cost, render_answers, render_report, total_cost,  # Helpers.
+)  # End evaluation imports.
 
 
 def sample_case() -> dict:  # A factual question with deliberately different reference URLs.
@@ -235,7 +237,10 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         second["evaluation"]["explanation"] = "One fact missing."  # Specific issue to inspect.
         report = render_report([first, second])  # Summarize both attempts.
         self.assertIn("0%–100%", report)  # Each repetition contains only one case in this fixture.
-        self.assertIn("| When is the concert? | fast | 1/2 | Mixed |", report)  # One case row.
+        self.assertIn(  # Preserve every attempt's outcome in one question row.
+            "| When is the concert? | fast | 1/2 | 1: Correct · 2: Partial |", report,  # Results.
+        )  # End row assertion.
+        self.assertIn("Correct on every attempt:** fast: 0/1 cases", report)  # No all-attempt pass.
         self.assertEqual(report.count("### When is the concert?"), 1)  # One unresolved example.
 
     def test_dry_run_does_not_load_credentials_or_open_connections(self) -> None:  # Free preview.
@@ -255,16 +260,68 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
         mkdir.assert_not_called()  # No output directories.
         self.assertIn("6 Search + up to 12 OpenAI calls", output.getvalue())  # Call budget.
 
+    def test_effort_filter_runs_before_limit_without_network(self) -> None:  # CLI selection.
+        cases = [sample_case(), sample_case()]  # Two questions with different effort tags.
+        cases[0].update(id="low", effort="low", objective="LOW OBJECTIVE")  # First question.
+        cases[1].update(id="high", effort="high", objective="HIGH OBJECTIVE")  # Later question.
+        args = ["eval", "--effort", "high", "--limit", "1", "--dry-run"]  # Select then limit.
+        with patch("sys.argv", args), patch("src.eval.load_cases", return_value=cases):  # Dataset.
+            with patch("src.eval.requests.Session") as session:  # No network during a preview.
+                with contextlib.redirect_stdout(io.StringIO()) as output:  # Inspect payloads.
+                    self.assertEqual(main(), 0)  # The second question remains selectable.
+        session.assert_not_called()  # Filtering does not require credentials or requests.
+        self.assertIn("HIGH OBJECTIVE", output.getvalue())  # Correct question selected.
+        self.assertNotIn("LOW OBJECTIVE", output.getvalue())  # Other effort level excluded.
+
+    def test_report_groups_scores_by_question_effort(self) -> None:  # Difficulty visibility.
+        first = self.completed_row()  # Start with an actual successful pipeline result.
+        first["case"]["effort"] = "low"  # Easy question.
+        second = copy.deepcopy(first)  # A harder, unresolved question.
+        second["case"].update(id="hard", effort="high")  # Separate question group.
+        second.update(resolved=False, outcome="Partial")  # Keep its failure in the denominator.
+        report = render_report([first, second])  # Group using case metadata.
+        self.assertIn("| fast | low | 1/1 |", report)  # Low-effort score.
+        self.assertIn("| fast | high | 0/1 |", report)  # High-effort score.
+        self.assertNotIn("| fast | medium |", report)  # Omit groups not run.
+
+    def test_three_attempts_keep_mixed_outcomes_and_failures(self) -> None:  # Complete denominator.
+        partial = candidate()  # A different answer from the second pipeline execution.
+        partial["answer"] = "July, but I cannot provide the day."  # An incomplete answer.
+        self.client.post.side_effect = (  # Nine actual HTTP calls through the real helpers.
+            pipeline_responses()  # First attempt resolves.
+            + [  # Second attempt returns a partial answer and its separate grade.
+                http_response({"results": evidence()}),  # Fresh Search call.
+                http_response(model_body(partial)),  # New answer output.
+                http_response(model_body(grade("partial"), JUDGE_MODEL)),  # New grading call.
+            ]  # End second attempt.
+            + pipeline_responses()[:2]  # Third attempt produces evidence and an answer.
+            + [http_response({"error": {"message": "Rate limited"}}, 429)]  # Its judge fails.
+        )  # End response sequence.
+        rows = [  # Repeat the same question, objective, queries, mode, and settings.
+            run_case(self.client, self.keys, sample_case(), "fast", repeat)  # Fresh full pipeline.
+            for repeat in (1, 2, 3)  # Exactly three attempts, including a failed judge.
+        ]  # End recorded attempts.
+        self.assertEqual(self.client.post.call_count, 9)  # No retries or answer reuse.
+        self.assertEqual([row["resolved"] for row in rows], [True, False, False])  # Grade each one.
+        report = render_report(rows, answers_file="answers.md")  # No best-of-three scoring.
+        self.assertIn("1/3 (33%)", report)  # The failed grade remains in the denominator.
+        self.assertIn("1: Correct · 2: Partial · 3: Ungraded", report)  # No hidden bad outcomes.
+        self.assertIn("Correct on every attempt:** fast: 0/1 cases", report)  # Consistency failed.
+        answers = render_answers(rows)  # Inspect every output, including the ungraded answer.
+        self.assertIn(partial["answer"], answers)  # Preserve the complete second answer.
+        self.assertIn("### Attempt 3 — Ungraded", answers)  # A grading failure is visible.
+        self.assertIn("Rate limited", answers)  # Explain the failure in the comparison.
+
     def test_cli_writes_complete_repeated_run_with_relative_paths(self) -> None:  # Saved artifacts.
         root = os.getcwd()  # Restore the caller's working directory afterward.
-        self.client.post.side_effect = pipeline_responses() * 4  # Four attempts.
+        self.client.post.side_effect = pipeline_responses() * 6  # Three attempts per mode.
         with tempfile.TemporaryDirectory() as folder:  # Do not modify project datasets or runs.
             try:  # Always restore the working directory, including after assertion failures.
                 os.chdir(folder)  # Exercise the relative-path workflow.
                 os.makedirs("data")  # Minimal temporary project structure.
-                with open("data/practice.json", "w", encoding="utf-8") as file:  # Fixture dataset.
+                with open("data/nfc_west.json", "w", encoding="utf-8") as file:  # Fixture dataset.
                     json.dump([sample_case()], file)  # One verified case.
-                arguments = ["eval", "--modes", "fast", "basic", "--repeats", "2"]  # Four attempts.
+                arguments = ["eval", "--modes", "fast", "basic"]  # Default three attempts per mode.
                 with (  # Isolate terminal arguments and credentials.
                     patch("sys.argv", arguments),  # Repeated comparison command.
                     patch("src.eval.api_key", side_effect=self.keys.values()),  # Fake credential.
@@ -277,11 +334,27 @@ class EvalTests(unittest.TestCase):  # Test the actual boundaries and failure po
                 with open(run + "/results.json", encoding="utf-8") as file:  # Saved output.
                     text = file.read()  # Check credentials as well as structure.
                 rows = json.loads(text)  # The saved file remains a JSON array of attempts.
-                self.assertEqual(len(rows), 4)  # All repetitions and modes are preserved.
-                self.assertEqual({row["repeat"] for row in rows}, {1, 2})  # Repeat identities.
+                self.assertEqual(len(rows), 6)  # All three attempts and both modes are preserved.
+                self.assertEqual({row["repeat"] for row in rows}, {1, 2, 3})  # Attempt numbers.
                 self.assertTrue(all(row["resolved"] for row in rows))  # Alternative source works.
-                self.assertNotIn(self.keys["parallel"], text)  # No API keys in raw artifacts.
+                self.assertEqual(self.client.post.call_count, 18)  # Six full pipeline executions.
+                for mode in ("fast", "basic"):  # Same configuration is repeated three times.
+                    sample = [row for row in rows if row["mode"] == mode]  # This mode's attempts.
+                    self.assertEqual(len(sample), 3)  # No attempt reused as another result.
+                    expected_search = sample[0]["search"]["request"]  # The fixed Search payload.
+                    question = sample_case()["question"]  # The fixed customer question.
+                    for row in sample:  # Verify exact Search payload and question stability.
+                        self.assertEqual(row["search"]["request"], expected_search)  # Same inputs.
+                        body = row["answer"]["request"]  # This attempt's new answering call.
+                        answer_input = json.loads(body["messages"][1]["content"])  # Actual context.
+                        self.assertEqual(answer_input["question"], question)  # Same customer task.
+                for secret in self.keys.values():  # Neither provider credential may be saved.
+                    self.assertNotIn(secret, text)  # No API keys in raw artifacts.
                 self.assertTrue(os.path.isfile(run + "/report.md"))  # Human report saved too.
+                with open(run + "/answers.md", encoding="utf-8") as file:  # Complete comparison.
+                    answers = file.read()  # Each answer remains separately reviewable.
+                self.assertEqual(answers.count("### Attempt"), 6)  # Three answers for each mode.
+                self.assertIn("### Attempt 3 — Correct", answers)  # Final attempt is not omitted.
             finally:  # Leave the surrounding test runner unchanged.
                 os.chdir(root)  # Restore the original project root.
 

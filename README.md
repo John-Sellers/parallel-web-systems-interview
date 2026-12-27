@@ -4,7 +4,7 @@ A small customer-answer evaluation you can explain during the interview:
 
 **Authored search queries → Parallel Search → OpenAI answer model → judge → report.**
 
-The six fictional customer scenarios use verified facts about concerts, festival travel, museum visits, outdoor equipment, product care, and eclipse holidays.
+The default dataset contains **14 NFC West questions**: four low-effort coach lookups, two medium-effort season comparisons, and eight high-effort history/honors investigations. The teams are the 49ers, Seahawks, Cardinals, and Rams.
 
 ## Run it
 
@@ -22,7 +22,7 @@ The answer model is `gpt-5.4-mini-2026-03-17`; the separate grader is `gpt-5.4-2
 
 ```sh
 python3 -m src.eval --limit 1 --dry-run
-python3 -m src.eval --limit 1
+python3 -m src.eval --limit 1 --repeats 1
 python3 -m src.eval --modes fast basic
 ```
 
@@ -34,23 +34,26 @@ Existing environment variables take precedence over `.env.example`. If an older 
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `--cases` | Relative filename containing customer cases | `data/practice.json` |
+| `--cases` | Relative filename containing customer cases | `data/nfc_west.json` |
+| `--effort` | Choose `low`, `medium`, or `high` question effort | All levels |
 | `--modes` | Space-separated Parallel Search modes | `fast` |
 | `--limit` | First N cases, not N API calls | All cases |
-| `--repeats` | Attempts per case and mode | `1` |
+| `--repeats` | Full Search → answer → grade attempts per case and mode | `3` |
 | `--dry-run` | Preview Search payloads and planned call counts | Off |
 
-Each attempt makes one Search call, one OpenAI answer call, and one grading call. Failed stages skip later calls. A one-case default run uses one Search call and up to two OpenAI calls. Six cases and two modes use twelve Search calls and up to twenty-four OpenAI calls.
+Each attempt makes one Search call, one OpenAI answer call, and one grading call. Every selected configuration runs **three times by default**. Failed stages skip later stages but still count as one of the three attempts. A one-case default run uses three Search calls and up to six OpenAI calls. Fourteen cases in the default `fast` mode use 42 Search calls and up to 84 OpenAI calls; selecting both `fast` and `basic` uses 84 Search calls and up to 168 OpenAI calls. Use `--repeats 1` for a single-attempt smoke test.
 
-For a repeated comparison:
+For a comparison across two Search modes:
 
 ```sh
-python3 -m src.eval --modes fast basic --repeats 3
+python3 -m src.eval --modes fast basic
 ```
 
-That plans 36 Search calls and up to 72 OpenAI calls. Start with one case before a comparison. Both services consume credits; the generated report separates application cost from grading overhead.
+That plans 84 Search calls and up to 168 OpenAI calls. Start with one case before a comparison. Both services consume credits; the generated report separates application cost from grading overhead.
 
-`--dry-run` requires no credentials or connections and writes no files. The runner does not retry failed requests or change models automatically.
+The same question, objective, authored search queries, Search mode, result/excerpt limits, model versions, prompts, output cap, and grading rules are reused across the three attempts. Each attempt makes fresh API calls and keeps its own evidence, answer and grade. An answer does not see earlier attempts. Search results and answers can vary even with fixed settings; matching wording alone does not establish correctness.
+
+`--dry-run` prints each distinct Search request template once and shows the full repeated call count. It requires no credentials or connections and writes no files. The runner does not retry failed requests or change models automatically.
 
 ## What gets scored
 
@@ -68,13 +71,17 @@ The judge receives the generated answer, verified expected answer, rubric, and r
 | Search/Answer error | The corresponding stage failed | No |
 | Ungraded | An answer was produced but its judge call failed | No |
 
-Citation URLs must appear in the actual search results. They do **not** need to match `reference_urls`; those links document the gold answer's provenance rather than determine the score. An artist's official tour page can support a concert date even when the dataset references a venue announcement.
+Citation URLs must appear in the actual search results. They do **not** need to match `reference_urls`; those links document the gold answer's provenance rather than determine the score. An official team biography can support a coaching fact even when the dataset references a historical media guide.
 
-**A larger, separate model grades the answers. Automated grades still need human review.** Manually check successes and failures against their excerpts before making a recommendation. For this six-case practice set, reviewing all six questions is practical.
+**A larger, separate model grades the answers. Automated grades still need human review.** Manually check successes and failures against their excerpts before making a recommendation. Review examples from every effort level; the high-effort questions have more ways to be incomplete.
 
 ## Read the report
 
-Open `runs/<timestamp>/report.md` in Markdown Preview. It shows resolution rates, errors, median customer-task latency, and estimated API spend by Search mode. Repeated runs also show the range of per-repeat resolution rates. A compact case table groups repetitions; only unresolved cases get detailed answer/expected-answer comparisons.
+Open `runs/<timestamp>/report.md` in Markdown Preview. It shows resolution rates, errors, median customer-task latency, and estimated API spend by Search mode. Repeated runs also show the range of per-repeat resolution rates and how many questions resolved on **every** attempt. A small effort table separates low-, medium-, and high-effort results. A compact case table lists each attempt's outcome, such as `1: Correct · 2: Partial · 3: Incorrect`; unresolved cases show short answer, expected-answer and assessment previews. Full questions and uncut responses remain in the linked JSON.
+
+Follow **Compare all answers and grades** for `answers.md`. It groups the complete answers and assessments for all three attempts under each question and Search mode, including successes, abstentions and errors. This file is for deeper inspection; `report.md` stays compact.
+
+A question that resolves twice out of three counts as **2/3 attempts resolved**, and it does not count as correct on every attempt. Three matching wrong answers still count as **0/3 resolved**. There is no majority vote, best-answer selection, or extra model call to reconcile answers.
 
 Follow **Open full responses** for `results.json`. Every attempt preserves the case, Search inputs and response, model prompts and responses, selected and served model versions, token usage and estimated costs, stage timings, verdict, and error attribution. Nothing is silently regraded or overwritten.
 
@@ -97,22 +104,38 @@ Files are saved after the run completes; interruption before then loses collecte
 
 Functions retain type hints and brief inline comments. Files use relative string paths, `open()`, and `os.makedirs()`. Both HTTP APIs use `requests`; no additional model SDK is needed.
 
-`K = 10` and `MAX_CHARS = 100_000` are in `src/eval.py`. The answer/judge model versions and 1,500-token output cap are in `api/llm.py`. Both use `reasoning_effort="none"`, temperature zero, and standard service pricing. Keep these settings fixed while comparing Search modes.
+`K = 10` and `MAX_CHARS = 100_000` are in `src/eval.py`. The answer/judge model versions and 3,000-token output cap are in `api/llm.py`. Both use `reasoning_effort="none"`, temperature zero, and standard service pricing. Keep these settings fixed while comparing Search modes.
 
 This is a controlled single-search pipeline with authored queries. It has no autonomous query generation, Extract loop, concurrency, closed-book baseline, or dashboard. It applies the answer-grading and experiment-control principles in [Parallel's evaluation guide](https://docs.parallel.ai/search/evaluating-search) without adopting a larger benchmark framework.
 
-## Practice cases
+## NFC West practice cases
 
-| Workflow | Decision | Verified source |
-| --- | --- | --- |
-| Concert listings | Both Oasis Cardiff dates and the venue | [Principality Stadium](https://www.principalitystadium.wales/2026/04/16/principality-stadium-shortlisted-for-two-awards-at-thestadiumbusiness-awards-2026/) |
-| Festival holidays | A fallow year and the next scheduled festival | [Glastonbury](https://www.glastonburyfestivals.co.uk/info/) |
-| Hotel concierge | Free admission versus required reservations | [Smithsonian](https://www.si.edu/visit/museums) |
-| Camera rental | Whether a planned depth exceeds the camera's rating | [GoPro](https://gopro.com/en/us/shop/cameras/learn/hero13black/CHDHX-131-master.html) |
-| Retail support | Material-specific bottle care and qualified advice | [Owala](https://owalalife.com/pages/faq) |
-| Stargazing holidays | The right eclipse date, type, and region | [NASA](https://science.nasa.gov/eclipses/future-eclipses/) |
+| Effort | Cases | What they test |
+| --- | ---: | --- |
+| Low | 4 | Current head coach of each team as of December 27, 2026 |
+| Medium | 2 | Division winners for 2016–2025; each team's 2021–2025 regular-season records and combined totals |
+| High | 4 | Each franchise's complete head-coach history, including former cities, interim/co-head coaches and return tenures |
+| High | 4 | Each franchise's most decorated eligible player and the years of their honors |
 
-Each case records `verified_on`. Reference facts were checked on December 27, 2026. The Oasis and 2026 festival cases are historical audits; the eclipse case concerns a planned 2027 event. Recheck changing policies and guidance before an interview. This cross-industry sampler is not representative production traffic for any single customer.
+Run one group:
+
+```sh
+python3 -m src.eval --effort low --modes fast basic
+python3 -m src.eval --effort medium --modes fast
+python3 -m src.eval --effort high --limit 1 --modes fast
+```
+
+`--effort` selects questions; `--modes` selects Parallel Search settings. `--limit` applies after the effort filter. An effort tag is authored metadata, not an API feature or a measured difficulty score.
+
+Season windows are frozen: **2016–2025** for ten completed seasons and **2021–2025** for five. Records include all regular-season games, not just division games or playoffs. The unfinished 2026 season is excluded even if its division winner is already known.
+
+Player ranking follows your chosen rule: **full-career Pro Bowl selections**, with **AP first-team All-Pro selections** breaking ties. A player must have appeared in a regular-season game for that franchise; honors with other teams count. Annual honors run through the completed 2025 season, and lifetime honors include those awarded by December 27, 2026. This allows Jerry Rice to qualify for Seattle through his 2004 appearances.
+
+“All accolades” uses the explicit checklist in each question: Pro Bowls, AP All-Pro teams and major AP player awards, Walter Payton Man of the Year, Super Bowl wins/MVP, Bert Bell/PFWA MVP, NFL All-Decade/Anniversary teams, and the Pro Football Hall of Fame. College, weekly, team-specific and statistical-record honors are outside this checklist. Pro Bowl years refer to NFL seasons; a game played the following January or February has a different calendar year.
+
+Each case contains a verified answer, grading rubric and reference URLs. The historical cases require complete lists, so the output cap is 3,000 tokens for every question and Search mode. One Search call may still fail to retrieve enough evidence for a full history or award list; an incomplete answer is a useful measured limitation.
+
+See [dataset scope and source notes](data/NFC_WEST.md). NFC West is the only included dataset. Existing saved reports keep their original datasets and settings.
 
 ## Validation and references
 

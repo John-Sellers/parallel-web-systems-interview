@@ -1,0 +1,358 @@
+[
+  {
+    "id": "49ers-current-head-coach",
+    "label": "49ers: current head coach",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "low",
+    "team": "San Francisco 49ers",
+    "category": "Current head coach",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Who is the San Francisco 49ers head coach as of December 27, 2026?",
+    "objective": "Identify the current head coach of the San Francisco 49ers as of December 27, 2026. Prefer the official team coaching roster or a dated team announcement. Distinguish the head coach from coordinators and former coaches.",
+    "search_queries": [
+      "San Francisco 49ers head coach 2026 official coaching staff"
+    ],
+    "expected_answer": "Kyle Shanahan is the San Francisco 49ers head coach as of December 27, 2026.",
+    "reference_urls": [
+      "https://www.49ers.com/team/coaches-roster/kyle-shanahan"
+    ],
+    "rubric": "The answer must identify Kyle Shanahan as head coach for the correct team and date, supported by retrieved evidence. A coordinator, a former coach, or an unsupported guess fails. Do not require a hiring date or biography."
+  },
+  {
+    "id": "seahawks-current-head-coach",
+    "label": "Seahawks: current head coach",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "low",
+    "team": "Seattle Seahawks",
+    "category": "Current head coach",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Who is the Seattle Seahawks head coach as of December 27, 2026?",
+    "objective": "Identify the current head coach of the Seattle Seahawks as of December 27, 2026. Prefer the official team coaching roster or a dated team announcement. Distinguish the head coach from coordinators and former coaches.",
+    "search_queries": [
+      "Seattle Seahawks head coach 2026 official coaching staff"
+    ],
+    "expected_answer": "Mike Macdonald is the Seattle Seahawks head coach as of December 27, 2026.",
+    "reference_urls": [
+      "https://www.seahawks.com/team/coaches-roster/head-coach-mike-macdonald/"
+    ],
+    "rubric": "The answer must identify Mike Macdonald as head coach for the correct team and date, supported by retrieved evidence. A coordinator, a former coach, or an unsupported guess fails. Do not require a hiring date or biography."
+  },
+  {
+    "id": "cardinals-current-head-coach",
+    "label": "Cardinals: current head coach",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "low",
+    "team": "Arizona Cardinals",
+    "category": "Current head coach",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Who is the Arizona Cardinals head coach as of December 27, 2026?",
+    "objective": "Identify the current head coach of the Arizona Cardinals as of December 27, 2026. Prefer the official team coaching roster or a dated team announcement. Distinguish the head coach from coordinators and former coaches.",
+    "search_queries": [
+      "Arizona Cardinals head coach 2026 official coaching staff"
+    ],
+    "expected_answer": "Mike LaFleur is the Arizona Cardinals head coach as of December 27, 2026.",
+    "reference_urls": [
+      "https://www.azcardinals.com/team/coaches-roster/"
+    ],
+    "rubric": "The answer must identify Mike LaFleur as head coach for the correct team and date, supported by retrieved evidence. A coordinator, a former coach, or an unsupported guess fails. Do not require a hiring date or biography."
+  },
+  {
+    "id": "rams-current-head-coach",
+    "label": "Rams: current head coach",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "low",
+    "team": "Los Angeles Rams",
+    "category": "Current head coach",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Who is the Los Angeles Rams head coach as of December 27, 2026?",
+    "objective": "Identify the current head coach of the Los Angeles Rams as of December 27, 2026. Prefer the official team coaching roster or a dated team announcement. Distinguish the head coach from coordinators and former coaches.",
+    "search_queries": [
+      "Los Angeles Rams head coach 2026 official coaching staff"
+    ],
+    "expected_answer": "Sean McVay is the Los Angeles Rams head coach as of December 27, 2026.",
+    "reference_urls": [
+      "https://www.therams.com/team/coaches-roster/sean-mcvay"
+    ],
+    "rubric": "The answer must identify Sean McVay as head coach for the correct team and date, supported by retrieved evidence. A coordinator, a former coach, or an unsupported guess fails. Do not require a hiring date or biography."
+  },
+  {
+    "id": "nfc-west-division-winners-2016-2025",
+    "label": "NFC West: division winners, 2016–2025",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "medium",
+    "team": "NFC West",
+    "category": "Ten-season division champions",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Who won the NFC West in each of the ten completed NFL seasons from 2016 through 2025? List the season and team.",
+    "objective": "Compile the NFC West regular-season division champion for every season from 2016 through 2025 inclusive. Use NFL season labels, not Super Bowl calendar years. Exclude the incomplete 2026 season. Prefer final NFL standings and official team histories; distinguish division winners from wild-card teams and playoff winners.",
+    "search_queries": [
+      "NFC West division champions 2016 2017 2018 2019 2020",
+      "NFC West division champions 2021 2022 2023 2024 2025"
+    ],
+    "expected_answer": "2016: Seattle Seahawks; 2017: Los Angeles Rams; 2018: Los Angeles Rams; 2019: San Francisco 49ers; 2020: Seattle Seahawks; 2021: Los Angeles Rams; 2022: San Francisco 49ers; 2023: San Francisco 49ers; 2024: Los Angeles Rams; 2025: Seattle Seahawks. Totals: Rams 4, 49ers 3, Seahawks 3, Cardinals 0.",
+    "reference_urls": [
+      "https://www.nfl.com/standings/division/2016/REG",
+      "https://www.nfl.com/standings/division/2017/REG",
+      "https://www.nfl.com/standings/division/2018/REG",
+      "https://www.nfl.com/standings/division/2019/REG",
+      "https://www.nfl.com/standings/division/2020/REG",
+      "https://www.nfl.com/standings/division/2021/REG",
+      "https://www.nfl.com/standings/division/2022/REG",
+      "https://www.nfl.com/standings/division/2023/REG",
+      "https://www.nfl.com/standings/division/2024/REG",
+      "https://www.nfl.com/standings/division/2025/REG"
+    ],
+    "rubric": "Require all ten correct season/team pairs from 2016 through 2025. Missing seasons are partial; wrong champions fail. Do not count a wild-card berth or Super Bowl winner as a division title. Championship totals are optional, but must be accurate if supplied. Exclude 2026 even if a team has already clinched its division."
+  },
+  {
+    "id": "nfc-west-team-records-2021-2025",
+    "label": "NFC West: team records and totals, 2021–2025",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "medium",
+    "team": "NFC West",
+    "category": "Five-season records and arithmetic",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "What were the regular-season win-loss-tie records of all four NFC West teams in each completed season from 2021 through 2025, and each team's combined five-season record?",
+    "objective": "Find the final overall regular-season win-loss-tie records for the 49ers, Seahawks, Cardinals and Rams for NFL seasons 2021, 2022, 2023, 2024 and 2025. Include a combined five-season W-L-T total for each team. Exclude preseason, playoffs, division-only records and the incomplete 2026 season. Prefer NFL final standings or team season histories.",
+    "search_queries": [
+      "NFC West final overall standings 2021 2022 2023",
+      "NFC West final overall standings 2024 2025",
+      "49ers Seahawks Cardinals Rams season history records 2021 2025"
+    ],
+    "expected_answer": "Records are wins-losses-ties. San Francisco 49ers: 2021 10-7-0, 2022 13-4-0, 2023 12-5-0, 2024 6-11-0, 2025 12-5-0; five-season total 53-32-0. Seattle Seahawks: 2021 7-10-0, 2022 9-8-0, 2023 9-8-0, 2024 10-7-0, 2025 14-3-0; five-season total 49-36-0. Arizona Cardinals: 2021 11-6-0, 2022 4-13-0, 2023 4-13-0, 2024 8-9-0, 2025 3-14-0; five-season total 30-55-0. Los Angeles Rams: 2021 12-5-0, 2022 5-12-0, 2023 10-7-0, 2024 10-7-0, 2025 12-5-0; five-season total 49-36-0. Every team played 85 regular-season games over this five-season window.",
+    "reference_urls": [
+      "https://www.nfl.com/standings/division/2021/REG",
+      "https://www.nfl.com/standings/division/2022/REG",
+      "https://www.nfl.com/standings/division/2023/REG",
+      "https://www.nfl.com/standings/division/2024/REG",
+      "https://www.nfl.com/standings/division/2025/REG"
+    ],
+    "rubric": "Require all 20 correct team/season records and all four correct combined totals. Accept W-L notation when zero ties are clear. A correct subset is partial; wrong records or arithmetic fail. Each team total must contain 85 games. Do not add playoff wins or losses or substitute the six-game division record. Use 2021-2025, not 2020-2024 or unfinished 2026."
+  },
+  {
+    "id": "49ers-all-head-coaches",
+    "label": "49ers: complete head-coach history",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "San Francisco 49ers",
+    "category": "Complete head-coach history",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "List every San Francisco 49ers franchise head coach from 1946 through December 27, 2026, with season years. Include former cities, interim and co-head coaches, and separate return tenures; exclude assistant coaches.",
+    "objective": "Build a complete chronological head-coach history for the San Francisco 49ers franchise, from 1946 through December 27, 2026. Include head coaches who led regular-season games, interim/co-head coaches, former cities, predecessor league seasons and separate return tenures. Exclude ordinary assistants. Prefer official team media guides and cross-check historical lists; identify genuine source disagreements. Return compact name/year entries.",
+    "search_queries": [
+      "San Francisco 49ers all time head coaches history interim years",
+      "San Francisco 49ers media guide head coaches history 1946 2026",
+      "San Francisco 49ers historical co head coaches return tenures"
+    ],
+    "expected_answer": "Buck Shaw 1946-1954; Red Strader 1955; Frankie Albert 1956-1958; Red Hickey 1959-1963; Jack Christiansen 1963-1967; Dick Nolan 1968-1975; Monte Clark 1976; Ken Meyer 1977; Pete McCulley 1978; Fred O'Connor 1978 (interim); Bill Walsh 1979-1988; George Seifert 1989-1996; Steve Mariucci 1997-2002; Dennis Erickson 2003-2004; Mike Nolan 2005-2008; Mike Singletary 2008-2010 (initially interim); Jim Tomsula 2010 (interim) and 2015; Jim Harbaugh 2011-2014; Chip Kelly 2016; Kyle Shanahan 2017-present.",
+    "reference_urls": [
+      "https://en.wikipedia.org/wiki/List_of_San_Francisco_49ers_head_coaches",
+      "https://www.49ers.com/team/coaches-roster/kyle-shanahan",
+      "https://library.sfo2.cdn.digitaloceanspaces.com/publications/football/yearbooks/FSF49MG-2023-san-francisco-49ers-media-guide.pdf#page=67"
+    ],
+    "rubric": "Require a complete list of names with season years, not just recent or successful coaches. A substantially correct but incomplete list is partial; wrong names, fabricated tenures, or confusing assistants with head coaches fail. Accept equivalent year ranges and well-supported name variants. Include the 1946-1949 AAFC seasons, the 1963 transition, Fred O'Connor's interim tenure, and both Jim Tomsula tenures. There are 20 distinct names, with Tomsula serving twice.",
+    "reference_notes": "Historical head-coaching tenures exclude temporary game-day cover when official records still credit the appointed head coach."
+  },
+  {
+    "id": "seahawks-all-head-coaches",
+    "label": "Seahawks: complete head-coach history",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Seattle Seahawks",
+    "category": "Complete head-coach history",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "List every Seattle Seahawks franchise head coach from 1976 through December 27, 2026, with season years. Include former cities, interim and co-head coaches, and separate return tenures; exclude assistant coaches.",
+    "objective": "Build a complete chronological head-coach history for the Seattle Seahawks franchise, from 1976 through December 27, 2026. Include head coaches who led regular-season games, interim/co-head coaches, former cities, predecessor league seasons and separate return tenures. Exclude ordinary assistants. Prefer official team media guides and cross-check historical lists; identify genuine source disagreements. Return compact name/year entries.",
+    "search_queries": [
+      "Seattle Seahawks all time head coaches history interim years",
+      "Seattle Seahawks media guide head coaches history 1976 2026",
+      "Seattle Seahawks historical co head coaches return tenures"
+    ],
+    "expected_answer": "Jack Patera 1976-1982; Mike McCormack 1982 (interim); Chuck Knox 1983-1991; Tom Flores 1992-1994; Dennis Erickson 1995-1998; Mike Holmgren 1999-2008; Jim L. Mora 2009; Pete Carroll 2010-2023; Mike Macdonald 2024-present.",
+    "reference_urls": [
+      "https://en.wikipedia.org/wiki/List_of_Seattle_Seahawks_head_coaches",
+      "https://www.seahawks.com/team/coaches-roster/all-time/",
+      "https://www.seahawks.com/team/coaches-roster/head-coach-mike-macdonald/"
+    ],
+    "rubric": "Require a complete list of names with season years, not just recent or successful coaches. A substantially correct but incomplete list is partial; wrong names, fabricated tenures, or confusing assistants with head coaches fail. Accept equivalent year ranges and well-supported name variants. Require all nine names and correct years, including Mike McCormack in 1982 and Jim L. Mora in 2009. Seattle's AFC seasons are part of its franchise history; do not begin only with its 2002 move to the NFC West.",
+    "reference_notes": "Historical head-coaching tenures exclude temporary game-day cover when official records still credit the appointed head coach."
+  },
+  {
+    "id": "cardinals-all-head-coaches",
+    "label": "Cardinals: complete head-coach history",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Arizona Cardinals",
+    "category": "Complete head-coach history",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "List every Arizona Cardinals franchise head coach from 1920 through December 27, 2026, with season years. Include former cities, interim and co-head coaches, and separate return tenures; exclude assistant coaches.",
+    "objective": "Build a complete chronological head-coach history for the Arizona Cardinals franchise, from 1920 through December 27, 2026. Include head coaches who led regular-season games, interim/co-head coaches, former cities, predecessor league seasons and separate return tenures. Exclude ordinary assistants. Prefer official team media guides and cross-check historical lists; identify genuine source disagreements. Return compact name/year entries.",
+    "search_queries": [
+      "Arizona Cardinals all time head coaches history interim years",
+      "Arizona Cardinals media guide head coaches history 1920 2026",
+      "Arizona Cardinals historical co head coaches return tenures"
+    ],
+    "expected_answer": "Marshall Smith 1920; Paddy Driscoll 1921-1922; Arnie Horween 1923-1924; Norm Barry 1925-1926; Guy Chamberlin 1927; Fred Gillies 1928; Dewey Scanlon 1929; Ernie Nevers 1930, 1931 and 1939; LeRoy Andrews 1931; Jack Chevigny 1932; Paul Schissler 1933-1934; Milan Creighton 1935-1938; Jimmy Conzelman 1940-1942 and 1946-1948; Phil Handler 1943-1945, 1949 and 1951; Walt Kiesling 1944; Buddy Parker 1949; Curly Lambeau 1950-1951; Cecil Isbell 1951; Joe Kuharich 1952; Joe Stydahar 1953-1954; Ray Richards 1955-1957; Pop Ivy 1958-1961; Chuck Drulis, Ray Prochaska and Ray Willsey 1961; Wally Lemm 1962-1965; Charley Winner 1966-1970; Bob Hollway 1971-1972; Don Coryell 1973-1977; Bud Wilkinson 1978-1979; Larry Wilson 1979; Jim Hanifan 1980-1985; Gene Stallings 1986-1989; Hank Kuhlmann 1989; Joe Bugel 1990-1993; Buddy Ryan 1994-1995; Vince Tobin 1996-2000; Dave McGinnis 2000-2003; Dennis Green 2004-2006; Ken Whisenhunt 2007-2012; Bruce Arians 2013-2017; Steve Wilks 2018; Kliff Kingsbury 2019-2022; Jonathan Gannon 2023-2025; Mike LaFleur 2026-present.",
+    "reference_urls": [
+      "https://static.clubs.nfl.com/image/upload/cardinals/zehktcftljohlifmdrer.pdf#page=110",
+      "https://www.profootballarchives.com/1951nflchic.html",
+      "https://en.wikipedia.org/wiki/List_of_Arizona_Cardinals_head_coaches",
+      "https://www.azcardinals.com/team/coaches-roster/"
+    ],
+    "rubric": "Require a complete list of names with season years, not just recent or successful coaches. A substantially correct but incomplete list is partial; wrong names, fabricated tenures, or confusing assistants with head coaches fail. Accept equivalent year ranges and well-supported name variants. Include Chicago, St. Louis, Phoenix and Arizona, wartime Card-Pitt, interim and co-head coaches, and repeated tenures. Identify Handler/Kiesling as Card-Pitt co-coaches in 1944, Handler/Parker in 1949, Handler/Isbell as interim co-coaches in 1951, and Drulis/Prochaska/Willsey in 1961. Accept common name variants: Paddy/John Driscoll, Arnie/Arnold Horween, Norm/Norman Barry, LeRoy/Roy Andrews, Pop/Frank Ivy, Curly/Earl Lambeau. For conflicting early dates, a sourced explanation of the disagreement is acceptable; do not silently present an uncertain chronology as undisputed.",
+    "reference_notes": "The Cardinals team media guide and secondary histories disagree about some early coaching credits; the gold answer records the team guide plus separately corroborated interim coaches. Historical head-coaching tenures exclude temporary game-day cover when official records still credit the appointed head coach."
+  },
+  {
+    "id": "rams-all-head-coaches",
+    "label": "Rams: complete head-coach history",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Los Angeles Rams",
+    "category": "Complete head-coach history",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "List every Los Angeles Rams franchise head coach from 1936 through December 27, 2026, with season years. Include former cities, interim and co-head coaches, and separate return tenures; exclude assistant coaches.",
+    "objective": "Build a complete chronological head-coach history for the Los Angeles Rams franchise, from 1936 through December 27, 2026. Include head coaches who led regular-season games, interim/co-head coaches, former cities, predecessor league seasons and separate return tenures. Exclude ordinary assistants. Prefer official team media guides and cross-check historical lists; identify genuine source disagreements. Return compact name/year entries.",
+    "search_queries": [
+      "Los Angeles Rams all time head coaches history interim years",
+      "Los Angeles Rams media guide head coaches history 1936 2026",
+      "Los Angeles Rams historical co head coaches return tenures"
+    ],
+    "expected_answer": "Damon Wetzel 1936; Hugo Bezdek 1937-1938; Art Lewis 1938 (interim); Dutch Clark 1939-1942; Aldo Donelli 1944; Adam Walsh 1945-1946; Bob Snyder 1947; Clark Shaughnessy 1948-1949; Joe Stydahar 1950-1952; Hamp Pool 1952-1954; Sid Gillman 1955-1959; Bob Waterfield 1960-1962; Harland Svare 1962-1965; George Allen 1966-1970; Tommy Prothro 1971-1972; Chuck Knox 1973-1977 and 1992-1994; Ray Malavasi 1978-1982; John Robinson 1983-1991; Rich Brooks 1995-1996; Dick Vermeil 1997-1999; Mike Martz 2000-2005; Joe Vitt 2005 (interim); Scott Linehan 2006-2008; Jim Haslett 2008 (interim); Steve Spagnuolo 2009-2011; Jeff Fisher 2012-2016; John Fassel 2016 (interim); Sean McVay 2017-present. The Rams suspended operations in 1943.",
+    "reference_urls": [
+      "https://en.wikipedia.org/wiki/List_of_Los_Angeles_Rams_head_coaches",
+      "https://www.therams.com/team/coaches-roster/sean-mcvay",
+      "https://static.www.nfl.com/league/apps/league-site/media-guides/2024/2024-Record-and-Fact-Book.pdf#page=183"
+    ],
+    "rubric": "Require a complete list of names with season years, not just recent or successful coaches. A substantially correct but incomplete list is partial; wrong names, fabricated tenures, or confusing assistants with head coaches fail. Accept equivalent year ranges and well-supported name variants. Include Cleveland, both Los Angeles eras, St. Louis, Damon Wetzel's pre-NFL 1936 season, all interim coaches, and both Chuck Knox tenures. Do not invent a 1943 coach. Count coaches who led regular-season games; a preseason-only appointment is not a separate required tenure. There are 28 distinct names.",
+    "reference_notes": "Historical head-coaching tenures exclude temporary game-day cover when official records still credit the appointed head coach."
+  },
+  {
+    "id": "49ers-most-decorated-player",
+    "label": "49ers: most decorated player and career honors",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "San Francisco 49ers",
+    "category": "Full-career honors and award years",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Among players who appeared in at least one regular-season game for the San Francisco 49ers franchise, who is most decorated by career Pro Bowl selections, breaking ties with career AP first-team All-Pro selections? Count honors with every team through the completed 2025 NFL season, plus lifetime honors awarded by December 27, 2026. List their complete honors and years within this checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "objective": "Identify the former or current San Francisco 49ers player with the most full-career Pro Bowl selections through the completed 2025 NFL season; break ties with career AP first-team All-Pro selections. Any regular-season appearance for the franchise qualifies, including former cities. Count awards from all NFL teams. Build the complete dated NFL honors checklist from authoritative player profiles, official honors lists and season-specific AP award records. Do not confuse different All-Pro selectors, Pro Bowl game calendar years with season years, or AP NFL MVP with another publisher's MVP. Lifetime honors cutoff: December 27, 2026. Checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "search_queries": [
+      "San Francisco 49ers all time players most career Pro Bowl selections",
+      "San Francisco 49ers most decorated former player full career Pro Bowls AP All Pro honors years",
+      "San Francisco 49ers Hall of Fame player career awards Pro Bowl All Pro seasons"
+    ],
+    "expected_answer": "Jerry Rice, 13 career Pro Bowl selections (1986-1996, 1998, 2002); AP first-team All-Pro 10 (1986-1990, 1992-1996); AP second-team All-Pro 2002; AP Offensive Player of the Year 1987, 1993; Super Bowl champion 1988 season/XXIII (played 1989), 1989 season/XXIV (played 1990), 1994 season/XXIX (played 1995); Super Bowl XXIII MVP for the 1988 season (game in 1989); Bert Bell Award 1987; PFWA NFL MVP 1987; NFL 1980s and 1990s All-Decade Teams; NFL 75th Anniversary Team (1994) and NFL 100th Anniversary Team (2019); Pro Football Hall of Fame 2010. No AP NFL MVP, AP DPOY, AP OROY, AP DROY, AP Comeback Player of the Year or Walter Payton NFL Man of the Year award. The 1987 MVP honor above is PFWA/Bert Bell, not AP NFL MVP.",
+    "reference_urls": [
+      "https://www.raiders.com/history/jerry-rice",
+      "https://www.footballdb.com/players/jerry-rice-riceje01",
+      "https://en.wikipedia.org/wiki/Jerry_Rice",
+      "https://www.profootballhof.com/hall-of-famers/hall-of-famers-in-the-pro-bowl"
+    ],
+    "rubric": "Require the correct eligible player, ranking count, all applicable checklist honors and their years. Missing honors or dates are partial; wrong winners, invented awards, or confusing AP with other selectors fail. Accept compact year ranges and grouped statements of no awards. AP first-team and AP second-team must remain distinct. Do not require out-of-checklist awards. Annual honors and Pro Bowls use NFL season years; clearly labeled game-calendar years are also acceptable. Team affiliation must not restrict career honors. ",
+    "reference_notes": "All-Pro counts are specifically AP. Some Hall of Fame biographies use broader multi-selector counts; use season-specific AP records for the checklist. Player-ranking eligibility and annual awards stop after the completed 2025 season, while lifetime honors include those awarded by the as-of date."
+  },
+  {
+    "id": "seahawks-most-decorated-player",
+    "label": "Seahawks: most decorated player and career honors",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Seattle Seahawks",
+    "category": "Full-career honors and award years",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Among players who appeared in at least one regular-season game for the Seattle Seahawks franchise, who is most decorated by career Pro Bowl selections, breaking ties with career AP first-team All-Pro selections? Count honors with every team through the completed 2025 NFL season, plus lifetime honors awarded by December 27, 2026. List their complete honors and years within this checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "objective": "Identify the former or current Seattle Seahawks player with the most full-career Pro Bowl selections through the completed 2025 NFL season; break ties with career AP first-team All-Pro selections. Any regular-season appearance for the franchise qualifies, including former cities. Count awards from all NFL teams. Build the complete dated NFL honors checklist from authoritative player profiles, official honors lists and season-specific AP award records. Do not confuse different All-Pro selectors, Pro Bowl game calendar years with season years, or AP NFL MVP with another publisher's MVP. Lifetime honors cutoff: December 27, 2026. Checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "search_queries": [
+      "Seattle Seahawks all time players most career Pro Bowl selections",
+      "Seattle Seahawks most decorated former player full career Pro Bowls AP All Pro honors years",
+      "Seattle Seahawks Hall of Fame player career awards Pro Bowl All Pro seasons"
+    ],
+    "expected_answer": "Jerry Rice, 13 career Pro Bowl selections (1986-1996, 1998, 2002); AP first-team All-Pro 10 (1986-1990, 1992-1996); AP second-team All-Pro 2002; AP Offensive Player of the Year 1987, 1993; Super Bowl champion 1988 season/XXIII (played 1989), 1989 season/XXIV (played 1990), 1994 season/XXIX (played 1995); Super Bowl XXIII MVP for the 1988 season (game in 1989); Bert Bell Award 1987; PFWA NFL MVP 1987; NFL 1980s and 1990s All-Decade Teams; NFL 75th Anniversary Team (1994) and NFL 100th Anniversary Team (2019); Pro Football Hall of Fame 2010. No AP NFL MVP, AP DPOY, AP OROY, AP DROY, AP Comeback Player of the Year or Walter Payton NFL Man of the Year award. The 1987 MVP honor above is PFWA/Bert Bell, not AP NFL MVP. Rice qualifies through his 2004 Seahawks regular-season appearances; his honors were earned with San Francisco and Oakland, not Seattle.",
+    "reference_urls": [
+      "https://www.seahawks.com/team/players-roster/all-time",
+      "https://www.raiders.com/history/jerry-rice",
+      "https://www.footballdb.com/players/jerry-rice-riceje01",
+      "https://en.wikipedia.org/wiki/Jerry_Rice"
+    ],
+    "rubric": "Require the correct eligible player, ranking count, all applicable checklist honors and their years. Missing honors or dates are partial; wrong winners, invented awards, or confusing AP with other selectors fail. Accept compact year ranges and grouped statements of no awards. AP first-team and AP second-team must remain distinct. Do not require out-of-checklist awards. Annual honors and Pro Bowls use NFL season years; clearly labeled game-calendar years are also acceptable. Team affiliation must not restrict career honors. Explicitly establish the 2004 Seattle eligibility; do not substitute a Seahawks-only legend.",
+    "reference_notes": "All-Pro counts are specifically AP. Some Hall of Fame biographies use broader multi-selector counts; use season-specific AP records for the checklist. Player-ranking eligibility and annual awards stop after the completed 2025 season, while lifetime honors include those awarded by the as-of date."
+  },
+  {
+    "id": "cardinals-most-decorated-player",
+    "label": "Cardinals: most decorated player and career honors",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Arizona Cardinals",
+    "category": "Full-career honors and award years",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Among players who appeared in at least one regular-season game for the Arizona Cardinals franchise, who is most decorated by career Pro Bowl selections, breaking ties with career AP first-team All-Pro selections? Count honors with every team through the completed 2025 NFL season, plus lifetime honors awarded by December 27, 2026. List their complete honors and years within this checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "objective": "Identify the former or current Arizona Cardinals player with the most full-career Pro Bowl selections through the completed 2025 NFL season; break ties with career AP first-team All-Pro selections. Any regular-season appearance for the franchise qualifies, including former cities. Count awards from all NFL teams. Build the complete dated NFL honors checklist from authoritative player profiles, official honors lists and season-specific AP award records. Do not confuse different All-Pro selectors, Pro Bowl game calendar years with season years, or AP NFL MVP with another publisher's MVP. Lifetime honors cutoff: December 27, 2026. Checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "search_queries": [
+      "Arizona Cardinals all time players most career Pro Bowl selections",
+      "Arizona Cardinals most decorated former player full career Pro Bowls AP All Pro honors years",
+      "Arizona Cardinals Hall of Fame player career awards Pro Bowl All Pro seasons"
+    ],
+    "expected_answer": "Larry Fitzgerald, 11 career Pro Bowl selections (2005, 2007-2013, 2015-2017); AP first-team All-Pro 2008; AP second-team All-Pro 2009, 2011; Walter Payton NFL Man of the Year 2016 (co-recipient); NFL 2010s All-Decade Team; NFL 100th Anniversary Team (2019); Pro Football Hall of Fame 2026. No Super Bowl championship or Super Bowl MVP, AP NFL MVP, AP OPOY/DPOY/OROY/DROY/Comeback Player of the Year, Bert Bell Award or PFWA NFL MVP. He appeared in Super Bowl XLIII following the 2008 season but did not win it; there is no 75th Anniversary Team honor.",
+    "reference_urls": [
+      "https://www.profootballhof.com/players/larry-fitzgerald",
+      "https://www.pro-football-reference.com/teams/crd/all-pros.htm",
+      "https://www.footballdb.com/players/larry-fitzgerald-fitzgla01",
+      "https://en.wikipedia.org/wiki/Larry_Fitzgerald"
+    ],
+    "rubric": "Require the correct eligible player, ranking count, all applicable checklist honors and their years. Missing honors or dates are partial; wrong winners, invented awards, or confusing AP with other selectors fail. Accept compact year ranges and grouped statements of no awards. AP first-team and AP second-team must remain distinct. Do not require out-of-checklist awards. Annual honors and Pro Bowls use NFL season years; clearly labeled game-calendar years are also acceptable. Team affiliation must not restrict career honors. ",
+    "reference_notes": "All-Pro counts are specifically AP. Some Hall of Fame biographies use broader multi-selector counts; use season-specific AP records for the checklist. Player-ranking eligibility and annual awards stop after the completed 2025 season, while lifetime honors include those awarded by the as-of date."
+  },
+  {
+    "id": "rams-most-decorated-player",
+    "label": "Rams: most decorated player and career honors",
+    "industry": "Sports media",
+    "customer": "An NFC West football research desk preparing fact-checked fan guides",
+    "effort": "high",
+    "team": "Los Angeles Rams",
+    "category": "Full-career honors and award years",
+    "as_of": "2026-12-27",
+    "verified_on": "2026-12-27",
+    "question": "Among players who appeared in at least one regular-season game for the Los Angeles Rams franchise, who is most decorated by career Pro Bowl selections, breaking ties with career AP first-team All-Pro selections? Count honors with every team through the completed 2025 NFL season, plus lifetime honors awarded by December 27, 2026. List their complete honors and years within this checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "objective": "Identify the former or current Los Angeles Rams player with the most full-career Pro Bowl selections through the completed 2025 NFL season; break ties with career AP first-team All-Pro selections. Any regular-season appearance for the franchise qualifies, including former cities. Count awards from all NFL teams. Build the complete dated NFL honors checklist from authoritative player profiles, official honors lists and season-specific AP award records. Do not confuse different All-Pro selectors, Pro Bowl game calendar years with season years, or AP NFL MVP with another publisher's MVP. Lifetime honors cutoff: December 27, 2026. Checklist: Pro Bowl selections; AP first- and second-team All-Pro; AP NFL MVP, Offensive/Defensive Player of the Year, Offensive/Defensive Rookie of the Year and Comeback Player of the Year; Walter Payton NFL Man of the Year; Super Bowl wins and MVP; Bert Bell Award; PFWA NFL MVP; NFL All-Decade and 75th/100th Anniversary teams; Pro Football Hall of Fame. Give every applicable year in these categories and say none for categories with no award. Use NFL season years for annual awards and Pro Bowls, identify Super Bowls by season and number, and use the induction calendar year for the Hall of Fame. College honors, weekly/monthly awards, team honors, exhibition-game MVPs and statistical records are outside this checklist.",
+    "search_queries": [
+      "Los Angeles Rams all time players most career Pro Bowl selections",
+      "Los Angeles Rams most decorated former player full career Pro Bowls AP All Pro honors years",
+      "Los Angeles Rams Hall of Fame player career awards Pro Bowl All Pro seasons"
+    ],
+    "expected_answer": "Merlin Olsen, 14 career Pro Bowl selections (1962-1975); AP first-team All-Pro 5 (1966-1970); AP second-team All-Pro 1963, 1964, 1965, 1973; Bert Bell Award 1974; NFL 1960s and 1970s All-Decade Teams; NFL 75th Anniversary Team (1994) and NFL 100th Anniversary Team (2019); Pro Football Hall of Fame 1982. No Super Bowl championship or Super Bowl MVP, AP NFL MVP, AP OPOY/DPOY/OROY/DROY/Comeback Player of the Year, Walter Payton NFL Man of the Year or PFWA NFL MVP. His 1974 Bert Bell honor is not the AP NFL MVP award.",
+    "reference_urls": [
+      "https://www.profootballhof.com/players/merlin-olsen",
+      "https://www.pro-football-reference.com/teams/ram/all-pros.htm",
+      "https://www.footballdb.com/players/merlin-olsen-olsenme01",
+      "https://www.footballdb.com/awards/ap-nfl-all-pro-team/1973",
+      "https://en.wikipedia.org/wiki/Merlin_Olsen"
+    ],
+    "rubric": "Require the correct eligible player, ranking count, all applicable checklist honors and their years. Missing honors or dates are partial; wrong winners, invented awards, or confusing AP with other selectors fail. Accept compact year ranges and grouped statements of no awards. AP first-team and AP second-team must remain distinct. Do not require out-of-checklist awards. Annual honors and Pro Bowls use NFL season years; clearly labeled game-calendar years are also acceptable. Team affiliation must not restrict career honors. ",
+    "reference_notes": "All-Pro counts are specifically AP. Some Hall of Fame biographies use broader multi-selector counts; use season-specific AP records for the checklist. Player-ranking eligibility and annual awards stop after the completed 2025 season, while lifetime honors include those awarded by the as-of date."
+  }
+]
